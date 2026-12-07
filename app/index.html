@@ -39,13 +39,13 @@
   /* lit and unlit legends */
   .lit  { color: var(--ph);  text-shadow: 0 0 6px rgba(var(--ph-rgb), .75), 0 0 14px rgba(var(--ph-rgb), .3); }
   .amb  { color: var(--amb); text-shadow: 0 0 6px rgba(var(--amb-rgb), .75), 0 0 14px rgba(var(--amb-rgb), .3); }
-  .ghost { color: rgba(var(--ph-rgb), .16); text-shadow: none; }
-  .lbl  { color: rgba(var(--ph-rgb), .42); }
-  .soft { color: rgba(var(--ph-rgb), .66); text-shadow: 0 0 6px rgba(var(--ph-rgb), .3); }
+  .ghost { color: rgba(var(--ph-rgb), .32); text-shadow: none; }
+  .lbl  { color: rgba(var(--ph-rgb), .85); text-shadow: 0 0 5px rgba(var(--ph-rgb), .35); }
+  .soft { color: rgba(var(--ph-rgb), .9); text-shadow: 0 0 6px rgba(var(--ph-rgb), .35); }
   .lit svg { filter: drop-shadow(0 0 3px rgba(var(--ph-rgb), .8)); }
-  .ann { display: flex; align-items: center; gap: 18px; font-size: 15px; letter-spacing: 2px; white-space: nowrap; }
+  .ann { display: flex; align-items: center; gap: 16px; font-size: 18px; letter-spacing: 2px; white-space: nowrap; }
   .ann span { display: inline-flex; align-items: center; gap: 5px; }
-  .ann svg { width: 11px; height: 11px; display: block; }
+  .ann svg { width: 13px; height: 13px; display: block; }
   .blinkoff { opacity: .2; }
 
   /* seven-segment digits (built by script) */
@@ -62,8 +62,8 @@
   .ampm { display: flex; flex-direction: column; letter-spacing: 2px; }
   .spec { position: relative; flex: none; }
   .spec canvas { display: block; width: 100%; }
-  .spec .labels { position: relative; height: 18px; margin-top: 6px; }
-  .spec .labels span { position: absolute; top: 0; transform: translateX(-50%); color: rgba(var(--ph-rgb), .6); font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+  .spec .labels { position: relative; height: 21px; margin-top: 5px; }
+  .spec .labels span { position: absolute; top: 0; transform: translateX(-50%); color: rgba(var(--ph-rgb), .85); text-shadow: 0 0 5px rgba(var(--ph-rgb), .35); font-size: 18px; letter-spacing: 1px; white-space: nowrap; }
   .wxi { display: flex; gap: 9px; }
   .wxi span { display: block; }
   .wxi svg { width: 24px; height: 24px; display: block; }
@@ -76,12 +76,12 @@
   #idle .d7row { gap: 12px; }
   #idle .ampm { gap: 6px; font-size: 24px; padding-bottom: 4px; }
   #idle .secs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-bottom: 6px; }
-  #idle .secs .lbl { font-size: 13px; letter-spacing: 2px; }
+  #idle .secs .lbl { font-size: 16px; letter-spacing: 2px; }
   #idle .secs .lit { font-size: 34px; }
   #idle .daterow { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
   #idle .col { display: flex; flex-direction: column; gap: 2px; }
   #idle .col.r { align-items: flex-end; }
-  #idle .daterow .lbl { font-size: 13px; letter-spacing: 2px; }
+  #idle .daterow .lbl { font-size: 16px; letter-spacing: 2px; }
   #idle .big { font-size: 32px; letter-spacing: 3px; white-space: nowrap; }
   #idle .hl { font-size: 24px; letter-spacing: 3px; white-space: pre; }
   #idle .spec { margin-top: auto; }
@@ -90,7 +90,7 @@
   #play .head { display: flex; justify-content: space-between; align-items: center; height: 54px; }
   #play .pclock { display: flex; align-items: flex-end; gap: 10px; }
   #play .pclock .d7row { gap: 6px; }
-  #play .ampm { gap: 2px; font-size: 14px; }
+  #play .ampm { gap: 2px; font-size: 16px; }
   #play .pdate { font-size: 22px; letter-spacing: 2px; white-space: nowrap; }
   #play .pwx { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: pre; }
   #play .pwx .now { font-size: 24px; letter-spacing: 2px; }
@@ -105,7 +105,7 @@
   .art.loaded .note { opacity: 0; }
   .art .sheen { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 42%); pointer-events: none; }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-  .info .ann { font-size: 14px; gap: 14px; }
+  .info .ann { font-size: 16px; gap: 14px; letter-spacing: 1px; }
   .info .src { overflow: hidden; text-overflow: ellipsis; min-width: 0; display: block !important; }
   .mq { overflow: hidden; white-space: nowrap; text-transform: uppercase; }
   .mq span { display: inline-block; }
@@ -115,15 +115,15 @@
   .album { font-size: 19px; letter-spacing: 1px; margin-top: 3px; }
   .trow { display: flex; align-items: flex-end; gap: 12px; margin-top: 12px; }
   .trow .d7row { gap: 5px; }
-  .trow .dur { font-size: 20px; letter-spacing: 2px; padding-bottom: 1px; }
+  .trow .dur { font-size: 22px; letter-spacing: 2px; padding-bottom: 1px; }
   .pbar { display: flex; gap: 2px; height: 8px; margin-top: 10px; }
-  .pbar i { flex: 1; border-radius: 1px; background: rgba(var(--acc-rgb), .1); }
+  .pbar i { flex: 1; border-radius: 1px; background: rgba(var(--acc-rgb), .2); }
   .pbar i.on { background: rgb(var(--acc-rgb)); box-shadow: 0 0 5px rgba(var(--acc-rgb), .7); }
   .prog { transition: opacity .4s ease; }
   .prog.none { opacity: 0; }
   #play .spec { margin-top: auto; }
-  #play .spec .labels { height: 15px; margin-top: 4px; }
-  #play .spec .labels span { font-size: 12px; color: rgba(var(--ph-rgb), .42); }
+  #play .spec .labels { height: 18px; margin-top: 4px; }
+  #play .spec .labels span { font-size: 15px; }
 </style>
 </head>
 <body>
@@ -277,7 +277,7 @@ class Seg7 {
 }
 
 const clockBig = new Seg7($("#clockBig"), 66, 124, 13, false);
-const clockSmall = new Seg7($("#clockSmall"), 24, 44, 5, true);
+const clockSmall = new Seg7($("#clockSmall"), 28, 48, 7, true);
 const elapsed = new Seg7($("#elapsed"), 20, 36, 5, true);
 
 /* ---------------- weather ---------------- */
@@ -367,7 +367,7 @@ function tick() {
   $("#dateSmall").textContent = dt;
 
   const night = h >= 23 || h < 7;
-  $("#stage").style.opacity = night ? 0.55 : 1;            // dimmer overnight
+  $("#stage").style.opacity = night ? 0.65 : 1;            // dimmer overnight
   ann("#idle", "dimmer").forEach((el) => lit(el, night));
   ann("#idle", "airplay").forEach((el) => lit(el, S && S.status !== "stopped"));
   updateMode(blink);
@@ -602,7 +602,7 @@ function drawSpec(sp, vals, lo, hi) {
         g.fillStyle = rgba(c, 0.3);  g.fillRect(x - 1, y - 1, cw + 2, sh + 2);
         g.fillStyle = rgba(c, 1);    g.fillRect(x, y, cw, sh);
       } else {
-        g.fillStyle = rgba(c, 0.08); g.fillRect(x, y, cw, sh);
+        g.fillStyle = rgba(c, 0.16); g.fillRect(x, y, cw, sh);
       }
     }
   }
