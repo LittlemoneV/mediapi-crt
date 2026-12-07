@@ -1,0 +1,11 @@
+[Unit]
+Description=Shairport Sync AirPlay receiver (desktop session)
+After=pipewire.service
+
+[Service]
+ExecStart=/usr/bin/shairport-sync -c %h/.config/shairport-sync.conf
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

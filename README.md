@@ -1,0 +1,149 @@
+# mediapi-crt
+
+Clock, weather, AirPlay now-playing and a music visualizer for a Raspberry Pi
+hooked up to a CRT TV and a stereo.
+
+![The dashboard at 640x480: idle clock, now playing, a long title, paused](docs/preview.png)
+
+The Pi works as an AirPlay speaker. When the desktop sits idle, the TV switches
+to a full-screen dashboard:
+
+- **Idle:** a big clock, the date and the current weather.
+- **While music plays:** the album art, song, artist and album, a progress bar
+  and the name of the device that's playing, with the clock and weather tucked
+  into the top corners.
+- **A spectrum visualizer** along the bottom reacts to anything the Pi is
+  playing, not just AirPlay. While a song plays, its colours come from the
+  album art.
+
+It's built for the TV it runs on: big bold type for 480-line composite video,
+a slow few-pixel drift so nothing burns into the tube, and dimming overnight
+(11 PM to 7 AM).
+
+## What you need
+
+- A Raspberry Pi running **Raspberry Pi OS (Trixie) with the desktop**. It
+  uses the default Wayland desktop (labwc). Built on a Pi 400.
+- Video and audio to the TV and stereo, for example an HDMI-to-RCA converter
+  with its left/right audio out going into the stereo.
+- An iPhone, iPad or Mac to play from.
+
+## Install
+
+```bash
+git clone https://github.com/LittlemoneV/mediapi-crt.git
+cd mediapi-crt
+./install.sh
+```
+
+Run it as your normal desktop user, not with `sudo`. It asks for your password
+when it needs to install packages, and asks once for a city for the weather.
+
+To update later:
+
+```bash
+cd mediapi-crt && git pull && ./install.sh
+```
+
+Then pick the Pi (it uses its hostname) as the AirPlay speaker on your phone.
+To see the dashboard without waiting for the idle timer:
+
+```bash
+~/mediapi-display/kiosk.sh start     # and: ~/mediapi-display/kiosk.sh stop
+```
+
+## Settings
+
+`~/mediapi-display/config.json` (created on first install, never overwritten):
+
+| Setting | What it does |
+|---|---|
+| `city`, `region`, `country_code` | Where the weather is for, e.g. `"Columbia"`, `"South Carolina"`, `"US"` |
+| `latitude`, `longitude` | Use these instead of a city name if the lookup picks the wrong place |
+| `temperature_unit` | `"fahrenheit"` or `"celsius"` |
+| `wind_speed_unit` | `"mph"`, `"kmh"`, `"ms"` or `"kn"` |
+| `clock_24h` | `true` for a 24-hour clock |
+| `weather_refresh_minutes` | How often to update the weather (minimum 5) |
+
+After editing it, run `systemctl --user restart mediapi-display`.
+
+- **Idle delay:** `IDLE_SECONDS` at the top of `~/mediapi-display/idle.sh`.
+  It's 120 by default. Log out and back in after changing it.
+- **AirPlay name and volume:** `~/.config/shairport-sync.conf`. By default
+  AirPlay always plays at full level and you set the loudness on the stereo,
+  because turning the volume down digitally on the Pi costs sound quality.
+
+## How it works
+
+| Piece | Job |
+|---|---|
+| `shairport-sync` | The AirPlay receiver. It runs as a **user** service: the packaged system service starts before the desktop's PipeWire audio exists, so it has nowhere to send sound. It also writes song info and cover art to a pipe. |
+| `app/server.py` | A small Python server (standard library only) on `127.0.0.1:8686`. It reads that pipe, runs `cava` for the visualizer, fetches the weather and streams it all to the page. It's local only, so nothing new is exposed on your network. |
+| `cava` | Listens to whatever PipeWire is playing and outputs 24 bar heights, 30 times a second. |
+| `app/index.html` | The 640x480 dashboard. |
+| `swayidle` + Chromium | `idle.sh`, started from the labwc autostart, opens the page full screen in a separate Chromium profile once the desktop is idle, and closes it on the next key press or mouse move. |
+
+Song info and art arrive as AirPlay sends them. Cover art can take a second or
+two to show up after a track changes.
+
+## CRT tips
+
+- **Overscan:** on Trixie, the `overscan_*` lines in `config.txt` do nothing.
+  Put margins on the kernel command line instead, at the end of the single
+  line in `/boot/firmware/cmdline.txt`:
+  ```
+  video=HDMI-A-1:640x480@60D,margin_left=20,margin_right=20,margin_top=20,margin_bottom=20
+  ```
+  Each margin can be up to 100. Reboot after each change.
+- **640x480** is a good mode for a 4:3 tube: square pixels, so circles stay round.
+- **Turn off screen blanking** (`sudo raspi-config nonint do_blanking 1`).
+  When the HDMI signal sleeps, the HDMI audio stops with it.
+- **Turn off Wi-Fi power saving** to avoid audio dropouts:
+  ```bash
+  CONN=$(nmcli -t -f NAME,DEVICE connection show --active | awk -F: '$2=="wlan0"{print $1}')
+  sudo nmcli connection modify "$CONN" 802-11-wireless.powersave 2
+  ```
+
+## Troubleshooting
+
+**The Pi shows up in AirPlay but nothing plays.** If the Pi and your phone are
+on different VLANs or subnets, check the firewall between them. Classic AirPlay
+isn't one-way: the receiver starts its own UDP timing traffic back to the
+phone, on ports agreed during the connection, so "allow return traffic" rules
+don't cover it. Allow UDP from the Pi's address to the phone's network. On
+OpenWrt, for example:
+
+```
+config rule
+	option name 'AirPlay-receiver-to-LAN'
+	option src 'iot'
+	option src_ip '192.168.20.50'   # the Pi
+	option dest 'lan'
+	option proto 'udp'
+	option target 'ACCEPT'
+```
+
+**No song or album art.** Make sure `~/.config/shairport-sync.conf` has the
+`metadata` section, then `systemctl --user restart shairport-sync`.
+
+**Flat visualizer.** Check that `cava` is installed and that sound is coming
+out of the Pi's default output (`wpctl status`).
+
+**Logs:** `journalctl --user -u mediapi-display -u shairport-sync -f`
+
+## Uninstall
+
+```bash
+./uninstall.sh          # removes the dashboard, keeps config.json and AirPlay
+./uninstall.sh --all    # removes config.json too
+```
+
+## Credits
+
+- [Shairport Sync](https://github.com/mikebrady/shairport-sync) by Mike Brady
+- [cava](https://github.com/karlstav/cava) by Karl Stavestrand
+- Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
+
+## License
+
+MIT, see [LICENSE](LICENSE).

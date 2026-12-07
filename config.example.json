@@ -1,0 +1,12 @@
+{
+  "city": "",
+  "region": "",
+  "country_code": "US",
+  "latitude": null,
+  "longitude": null,
+  "temperature_unit": "fahrenheit",
+  "wind_speed_unit": "mph",
+  "clock_24h": false,
+  "metadata_pipe": "/tmp/mediapi-metadata",
+  "weather_refresh_minutes": 15
+}
