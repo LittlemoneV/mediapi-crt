@@ -131,8 +131,10 @@ config rule
 **Flat visualizer.** Check that `cava` is installed and that sound is coming
 out of the Pi's default output. `wpctl inspect @DEFAULT_AUDIO_SINK@ | grep node.name`
 should name an HDMI or USB output; `auto_null` means PipeWire found no real output.
-If something else grabbed the sound device first, `systemctl --user restart wireplumber`
-makes PipeWire look again (`fuser -v /dev/snd/pcmC*p` shows who has it).
+If something else grabbed the sound device first, WirePlumber can remember the HDMI
+output as switched off. Reset its saved choices:
+`mv ~/.local/state/wireplumber ~/.local/state/wireplumber.old && systemctl --user restart wireplumber`
+(`fuser -v /dev/snd/pcmC*p` shows who has the device).
 
 **Logs:** `journalctl --user-unit mediapi-display --user-unit shairport-sync -f`
 (on Raspberry Pi OS, user services log to the system journal)

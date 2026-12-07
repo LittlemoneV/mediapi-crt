@@ -77,7 +77,20 @@ systemctl --user stop shairport-sync.service 2>/dev/null || true
 # Let PipeWire look for the HDMI output again, in case an older setup had
 # shairport-sync holding the sound device when PipeWire started.
 systemctl --user restart wireplumber.service 2>/dev/null || true
-sleep 2
+sleep 3
+sink="$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node.name = "\(.*\)"/\1/p')"
+if [ "$sink" = auto_null ] || [ -z "$sink" ]; then
+  echo "   PipeWire has no real audio output right now (only its dummy output)."
+  echo "   If it was switched off while something else held the device, reset"
+  echo "   WirePlumber's saved choices and run ./install.sh again:"
+  echo "     mv ~/.local/state/wireplumber ~/.local/state/wireplumber.old"
+  echo "     systemctl --user restart wireplumber"
+else
+  # AirPlay always sends full level, so the Pi stays at 100% and the stereo
+  # sets the loudness.
+  wpctl set-volume @DEFAULT_AUDIO_SINK@ 1.0 2>/dev/null || true
+  echo "   Audio output: $sink (volume 100%)"
+fi
 systemctl --user restart shairport-sync.service mediapi-display.service
 sudo loginctl enable-linger "$USER"   # keep them running without a login
 
