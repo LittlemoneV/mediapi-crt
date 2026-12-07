@@ -31,20 +31,20 @@
   #idle .wx { position: absolute; left: 0; right: 0; top: 252px; display: flex; justify-content: center; align-items: center; gap: 14px; }
   #idle .wx .ico svg { width: 68px; height: 68px; display: block; }
   #idle .wx .temp { font-size: 58px; font-weight: 700; }
-  #idle .wx .meta { font-size: 19px; color: var(--dim); line-height: 1.4; }
+  #idle .wx .meta { font-size: 23px; color: var(--fg); line-height: 1.3; }
 
   /* ---------- playing: header + now playing ---------- */
   #play .head { position: absolute; left: 26px; right: 26px; top: 18px; display: flex; justify-content: space-between; align-items: flex-start; }
   #play .clock { font-size: 44px; font-weight: 700; letter-spacing: -1px; }
   #play .clock .ampm { font-size: 18px; letter-spacing: 0; margin-left: 5px; color: var(--dim); }
-  #play .date { font-size: 17px; color: var(--dim); margin-top: 2px; }
+  #play .date { font-size: 19px; color: var(--dim); margin-top: 1px; }
   #play .wx { display: flex; align-items: center; gap: 10px; }
   #play .wx .ico svg { width: 48px; height: 48px; display: block; }
   #play .wx .temp { font-size: 40px; font-weight: 700; }
-  #play .wx .hl { font-size: 15px; color: var(--dim); line-height: 1.3; }
+  #play .wx .hl { font-size: 22px; color: var(--fg); line-height: 1.15; }
 
-  #play .np { position: absolute; left: 26px; right: 26px; top: 92px; height: 228px; display: flex; gap: 22px; }
-  .art { width: 228px; height: 228px; flex: none; border-radius: 8px; overflow: hidden; background: #15161b; position: relative; box-shadow: 0 0 0 2px rgba(255,255,255,.07); }
+  #play .np { position: absolute; left: 26px; right: 26px; top: 96px; height: 226px; display: flex; gap: 22px; }
+  .art { width: 226px; height: 226px; flex: none; border-radius: 8px; overflow: hidden; background: #15161b; position: relative; box-shadow: 0 0 0 2px rgba(255,255,255,.07); }
   .art img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .6s ease; }
   .art.loaded img { opacity: 1; }
   .art .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--faint); transition: opacity .6s ease; }
@@ -53,15 +53,14 @@
 
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
   .info > * { flex: none; }
-  .status { font-size: 15px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
+  .status { font-size: 17px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
   .title { font-size: 32px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .artist { font-size: 24px; color: var(--accent-hi); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .album { font-size: 18px; color: var(--dim); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .prog { margin-top: 16px; }
   .bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
   .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
-  .times { display: flex; justify-content: space-between; font-size: 14px; color: var(--faint); margin-top: 6px; }
-  .src { font-size: 14px; color: var(--faint); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .times { display: flex; justify-content: space-between; font-size: 19px; color: var(--dim); margin-top: 6px; }
 
   /* ---------- visualizer ---------- */
   #viz { position: absolute; left: 26px; right: 26px; bottom: 14px; height: 122px; width: calc(100% - 52px); transition: opacity 1.2s ease; }
@@ -108,7 +107,6 @@
           <div class="bar"><i></i></div>
           <div class="times num"><span class="t-pos"></span><span class="t-dur"></span></div>
         </div>
-        <div class="src"></div>
       </div>
     </div>
   </section>
@@ -231,7 +229,6 @@ function renderTrack() {
   t.style.fontSize = title.length > 36 ? "25px" : title.length > 20 ? "28px" : "32px";
   $("#play .artist").textContent = S.artist || "";
   $("#play .album").textContent = S.album || "";
-  $("#play .src").textContent = S.source ? `from ${S.source}` : "";
   if (S.art_version !== shownArt) {
     shownArt = S.art_version;
     if (S.has_art) img.src = `/art?v=${S.art_version}`;

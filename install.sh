@@ -123,5 +123,5 @@ the screen; touch either one and the desktop comes back.
   Settings:           $APP/config.json, then
                       systemctl --user restart mediapi-display
   Idle delay:         IDLE_SECONDS in $APP/idle.sh (log out and back in after)
-  Logs:               journalctl --user -u mediapi-display -u shairport-sync -f
+  Logs:               journalctl --user-unit mediapi-display --user-unit shairport-sync -f
 EOF

@@ -92,9 +92,11 @@ two to show up after a track changes.
   Put margins on the kernel command line instead, at the end of the single
   line in `/boot/firmware/cmdline.txt`:
   ```
-  video=HDMI-A-1:640x480@60D,margin_left=20,margin_right=20,margin_top=20,margin_bottom=20
+  video=HDMI-A-1:640x480@60,margin_left=20,margin_right=20,margin_top=20,margin_bottom=20
   ```
-  Each margin can be up to 100. Reboot after each change.
+  Each margin can be up to 100. Reboot after each change. Leave off the `D`
+  (force on) flag unless the TV isn't detected at all: it can keep the HDMI
+  audio output from showing up, and then there's no sound and a flat visualizer.
 - **640x480** is a good mode for a 4:3 tube: square pixels, so circles stay round.
 - **Turn off screen blanking** (`sudo raspi-config nonint do_blanking 1`).
   When the HDMI signal sleeps, the HDMI audio stops with it.
@@ -127,9 +129,11 @@ config rule
 `metadata` section, then `systemctl --user restart shairport-sync`.
 
 **Flat visualizer.** Check that `cava` is installed and that sound is coming
-out of the Pi's default output (`wpctl status`).
+out of the Pi's default output. `wpctl inspect @DEFAULT_AUDIO_SINK@ | grep node.name`
+should name an HDMI or USB output; `auto_null` means PipeWire found no real output.
 
-**Logs:** `journalctl --user -u mediapi-display -u shairport-sync -f`
+**Logs:** `journalctl --user-unit mediapi-display --user-unit shairport-sync -f`
+(on Raspberry Pi OS, user services log to the system journal)
 
 ## Uninstall
 
