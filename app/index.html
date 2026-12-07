@@ -333,10 +333,21 @@ function renderWeather(w) {
 }
 
 /* ---------------- clock, date, drift, night dimming ---------------- */
+// "SUN DEC 06", in the Pi's language and the date order of the country in
+// config.json ("SUN 06 DEC" for GB), since a Pi's locale is often left at en-GB.
 function dateText(d) {
-  const loc = navigator.language || "en-US";
-  const part = (o) => d.toLocaleDateString(loc, o).replace(/\.$/, "").toUpperCase();
-  return `${part({ weekday: "short" })} ${part({ month: "short" })} ${String(d.getDate()).padStart(2, "0")}`;
+  const lang = (navigator.language || "en").split("-")[0];
+  const cc = S && /^[A-Z]{2}$/.test(S.country_code) ? S.country_code : "";
+  for (const loc of [cc ? `${lang}-${cc}` : navigator.language, "en-US"]) {
+    try {
+      const parts = new Intl.DateTimeFormat(loc, { weekday: "short", month: "short", day: "2-digit" }).formatToParts(d);
+      if (parts.some((p) => p.type === "month" && /^\d+$/.test(p.value))) continue;   // numeric months read badly
+      return parts.filter((p) => p.type !== "literal")
+        .map((p) => p.value.replace(/\.$/, "").toUpperCase())
+        .join(" ");
+    } catch (e) { /* unknown locale, try the next */ }
+  }
+  return "";
 }
 
 function tick() {

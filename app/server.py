@@ -115,6 +115,7 @@ class State:
                 "progress": dict(self.progress) if self.progress else None,
                 "weather": self.weather,
                 "clock_24h": bool(CFG.get("clock_24h")),
+                "country_code": (CFG.get("country_code") or "").upper(),
             }
 
 

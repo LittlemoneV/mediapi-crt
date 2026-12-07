@@ -29,11 +29,18 @@ screens.
 
 ## What you need
 
-- A Raspberry Pi running **Raspberry Pi OS (Trixie) with the desktop**. It
-  uses the default Wayland desktop (labwc). Built on a Pi 400.
-- Video and audio to the TV and stereo, for example an HDMI-to-RCA converter
-  with its left/right audio out going into the stereo.
-- An iPhone, iPad or Mac to play from.
+- **A Raspberry Pi 4, 400 or 5.** Built and tested on a Pi 400. The dashboard
+  runs in Chromium, which is slow on older boards.
+- **Raspberry Pi OS (Trixie) with the desktop**, on the default Wayland desktop
+  (labwc). Other releases aren't tested; the installer warns you if it sees one.
+- **A screen and sound on the Pi's HDMI output.** For a CRT that's an
+  HDMI-to-RCA (composite) converter, with its left/right audio out going into
+  the stereo. The visualizer listens to the Pi's default sound output, so
+  sound has to play out of the Pi itself (HDMI or a USB sound card).
+- **Internet access** for the install and the weather (from Open-Meteo, free,
+  no account). Without it the dashboard still runs, just without weather.
+- **An iPhone, iPad or Mac** that can reach the Pi over the network. If they're
+  on different VLANs or subnets, see Troubleshooting.
 
 ## Install
 
@@ -44,7 +51,14 @@ cd mediapi-crt
 ```
 
 Run it as your normal desktop user, not with `sudo`. It asks for your password
-when it needs to install packages, and asks once for a city for the weather.
+when it needs to install packages. The first time, it also asks for a city for
+the weather, Fahrenheit or Celsius, and a 12- or 24-hour clock. The suggested
+answers come from the Pi's time zone, so pressing Enter usually gets it right.
+To change them later:
+
+```bash
+cd mediapi-crt && ./install.sh --reconfigure
+```
 
 To update later:
 
@@ -61,11 +75,13 @@ To see the dashboard without waiting for the idle timer:
 
 ## Settings
 
-`~/mediapi-display/config.json` (created on first install, never overwritten):
+`~/mediapi-display/config.json` is created on the first install and kept on
+updates. `./install.sh --reconfigure` changes the city, units and clock for you;
+edit the file for anything else.
 
 | Setting | What it does |
 |---|---|
-| `city`, `region`, `country_code` | Where the weather is for, e.g. `"Columbia"`, `"South Carolina"`, `"US"` |
+| `city`, `region`, `country_code` | Where the weather is for, e.g. `"Columbia"`, `"South Carolina"`, `"US"`. The country also sets the date order (`SUN DEC 06` in the US, `SUN 06 DEC` in the UK). |
 | `latitude`, `longitude` | Use these instead of a city name if the lookup picks the wrong place |
 | `temperature_unit` | `"fahrenheit"` or `"celsius"` |
 | `wind_speed_unit` | `"mph"`, `"kmh"`, `"ms"` or `"kn"` |
@@ -101,7 +117,11 @@ two to show up after a track changes.
   ```
   video=HDMI-A-1:640x480@60,margin_left=20,margin_right=20,margin_top=20,margin_bottom=20
   ```
-  Each margin can be up to 100. Reboot after each change. Leave off the `D`
+  Each margin can be up to 100. Reboot after each change. `HDMI-A-1` is
+  HDMI0, the micro-HDMI port next to the USB-C power port on a Pi 4, 400 or 5.
+  If your converter is in the other port, use `HDMI-A-2`
+  (`grep . /sys/class/drm/*HDMI*/status` shows which one is connected).
+  Leave off the `D`
   (force on) flag unless the TV isn't detected at all: it can keep the HDMI
   audio output from showing up, and then there's no sound and a flat visualizer.
 - **640x480** is a good mode for a 4:3 tube: square pixels, so circles stay round.

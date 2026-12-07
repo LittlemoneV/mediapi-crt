@@ -5,7 +5,17 @@
 # Run from the repo folder as the desktop user, not root:
 #     ./install.sh
 # To update later:  git pull && ./install.sh   (your config.json is kept)
+# To change the weather city, units or clock:  ./install.sh --reconfigure
 set -euo pipefail
+
+RECONFIGURE=0
+for arg in "$@"; do
+  case "$arg" in
+    --reconfigure) RECONFIGURE=1 ;;
+    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $arg (try --help)" >&2; exit 2 ;;
+  esac
+done
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$HOME/mediapi-display"
@@ -22,6 +32,37 @@ if [ "$(id -u)" -eq 0 ]; then
   exit 1
 fi
 
+codename="$( (. /etc/os-release && echo "${VERSION_CODENAME:-}") 2>/dev/null || true)"
+if [ "$codename" != trixie ]; then
+  echo "Note: this was built for Raspberry Pi OS Trixie, and this system is" >&2
+  echo "      '${codename:-unknown}'. Continuing, but some steps may not work." >&2
+fi
+
+# Best guess at the country: from the time zone, then the locale.
+guess_country() {
+  local tz="" cc="" lang
+  tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
+  if [ -z "$tz" ]; then
+    tz="$(readlink -f /etc/localtime 2>/dev/null || true)"
+    tz="${tz#*/zoneinfo/}"
+  fi
+  if [ -n "$tz" ] && [ -r /usr/share/zoneinfo/zone.tab ]; then
+    cc="$(awk -v tz="$tz" '$3 == tz { print $1; exit }' /usr/share/zoneinfo/zone.tab || true)"
+  fi
+  if [ -z "$cc" ]; then
+    lang="${LC_ALL:-${LC_MEASUREMENT:-${LANG:-}}}"
+    if [[ "$lang" =~ ^[a-z]+_([A-Z]{2}) ]]; then cc="${BASH_REMATCH[1]}"; fi
+  fi
+  echo "${cc:-US}"
+}
+
+# ask VAR "question" default    (Enter keeps the default)
+ask() {
+  local _ans=""
+  read -r -p "   $2 [$3]: " _ans || true
+  printf -v "$1" '%s' "${_ans:-$3}"
+}
+
 say "Installing packages"
 pkgs=(shairport-sync cava swayidle)
 if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
@@ -35,26 +76,78 @@ mkdir -p "$APP"
 cp -r "$REPO"/app/. "$APP"/
 chmod +x "$APP/server.py" "$APP/kiosk.sh" "$APP/idle.sh"
 
-if [ ! -f "$APP/config.json" ]; then
-  say "Weather location"
-  city="" region=""
-  if [ -t 0 ]; then
-    read -r -p "   City for the weather (leave blank to skip): " city
-    if [ -n "$city" ]; then
-      read -r -p "   State or region, to pick the right $city: " region
-    fi
-  fi
-  python3 - "$REPO/config.example.json" "$APP/config.json" "$city" "$region" <<'PY'
+if [ ! -f "$APP/config.json" ] || [ "$RECONFIGURE" = 1 ]; then
+  say "Weather and clock"
+  city="" region="" cc="$(guess_country)"
+  case "$cc" in US|LR|BS|BZ|KY|PW|FM|MH) unit=F ;; *) unit=C ;; esac
+  case "$cc" in US|CA|AU|NZ|IN|PH|PK|BD|EG|SA) clock=12 ;; *) clock=24 ;; esac
+  if [ -f "$APP/config.json" ]; then       # --reconfigure: offer the current settings
+    mapfile -t cur < <(python3 -c '
 import json, sys
-src, dst, city, region = sys.argv[1:5]
-with open(src) as f:
+c = json.load(open(sys.argv[1]))
+print(c.get("city") or "")
+print(c.get("region") or "")
+print((c.get("country_code") or "").upper())
+print("C" if c.get("temperature_unit") == "celsius" else "F")
+print("24" if c.get("clock_24h") else "12")' "$APP/config.json")
+    city="${cur[0]:-}" region="${cur[1]:-}" cc="${cur[2]:-$cc}" unit="${cur[3]:-$unit}" clock="${cur[4]:-$clock}"
+  fi
+
+  if [ -t 0 ]; then
+    reply=""
+    if [ -n "$city" ]; then
+      read -r -p "   City for the weather [$city] (type none to turn weather off): " reply || true
+      old_city="$city"
+      case "${reply,,}" in "") ;; none) city="" ;; *) city="$reply" ;; esac
+      [ "$city" = "$old_city" ] || region=""
+    else
+      read -r -p "   City for the weather (leave blank to skip): " reply || true
+      city="$reply"
+    fi
+    if [ -n "$city" ]; then
+      if [ -n "$region" ]; then
+        ask region "State or region, to pick the right $city" "$region"
+      else
+        read -r -p "   State or region, to pick the right $city (optional): " region || true
+      fi
+      while :; do
+        ask reply "Country code" "$cc"
+        if [[ "$reply" =~ ^[A-Za-z]{2}$ ]]; then cc="${reply^^}"; break; fi
+        echo "   Two letters, like US, CA or GB."
+      done
+      while :; do
+        ask reply "Temperature in Fahrenheit or Celsius (F/C)" "$unit"
+        case "${reply,,}" in
+          f|fahrenheit) unit=F; break ;;
+          c|celsius) unit=C; break ;;
+          *) echo "   Type F or C." ;;
+        esac
+      done
+    fi
+    while :; do
+      ask reply "12 or 24-hour clock (12/24)" "$clock"
+      case "$reply" in 12|24) clock="$reply"; break ;; *) echo "   Type 12 or 24." ;; esac
+    done
+  fi
+
+  python3 - "$REPO/config.example.json" "$APP/config.json" "$city" "$region" "$cc" "$unit" "$clock" <<'PY'
+import json, os, sys
+example, path, city, region, cc, unit, clock = sys.argv[1:8]
+fresh = not os.path.exists(path)
+with open(example if fresh else path) as f:
     cfg = json.load(f)
-cfg["city"], cfg["region"] = city.strip(), region.strip()
-with open(dst, "w") as f:
+city, region = city.strip(), region.strip()
+if city != (cfg.get("city") or ""):
+    cfg["latitude"] = cfg["longitude"] = None      # a new city replaces fixed coordinates
+temp = "celsius" if unit == "C" else "fahrenheit"
+if fresh or cfg.get("temperature_unit") != temp:
+    cfg["wind_speed_unit"] = "mph" if unit == "F" or cc in ("GB", "LR") else "kmh"
+cfg.update(city=city, region=region, country_code=cc, temperature_unit=temp, clock_24h=clock == "24")
+with open(path, "w") as f:
     json.dump(cfg, f, indent=2)
     f.write("\n")
 PY
-  echo "   Saved in $APP/config.json (edit it any time)"
+  echo "   Saved in $APP/config.json (edit it any time, or run ./install.sh --reconfigure)"
 fi
 
 say "Setting up the AirPlay receiver for your desktop session"
@@ -92,7 +185,7 @@ else
   echo "   Audio output: $sink (volume 100%)"
 fi
 systemctl --user restart shairport-sync.service mediapi-display.service
-sudo loginctl enable-linger "$USER"   # keep them running without a login
+sudo loginctl enable-linger "${USER:-$(id -un)}"   # keep them running without a login
 
 say "Adding the idle watcher to the desktop's autostart"
 if grep -qs 'mediapi-display/idle.sh' "$AUTOSTART"; then
@@ -138,7 +231,8 @@ Leave the keyboard and mouse alone for 2 minutes and the dashboard fills
 the screen; touch either one and the desktop comes back.
 
   See it right away:  $APP/kiosk.sh start    (close: $APP/kiosk.sh stop)
-  Settings:           $APP/config.json, then
+  City, units, clock: ./install.sh --reconfigure
+  Other settings:     $APP/config.json, then
                       systemctl --user restart mediapi-display
   Idle delay:         IDLE_SECONDS in $APP/idle.sh (log out and back in after)
   Logs:               journalctl --user-unit mediapi-display --user-unit shairport-sync -f
