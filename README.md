@@ -77,7 +77,7 @@ After editing it, run `systemctl --user restart mediapi-display`.
 
 | Piece | Job |
 |---|---|
-| `shairport-sync` | The AirPlay receiver. It runs as a **user** service: the packaged system service starts before the desktop's PipeWire audio exists, so it has nowhere to send sound. It also writes song info and cover art to a pipe. |
+| `shairport-sync` | The AirPlay receiver. It runs as a **user** service: the packaged system service starts before the desktop's PipeWire audio exists, so it has nowhere to send sound. It plays through PipeWire (the `pa` backend) rather than straight to the sound device, so PipeWire keeps the HDMI output and the visualizer can hear it. It also writes song info and cover art to a pipe. |
 | `app/server.py` | A small Python server (standard library only) on `127.0.0.1:8686`. It reads that pipe, runs `cava` for the visualizer, fetches the weather and streams it all to the page. It's local only, so nothing new is exposed on your network. |
 | `cava` | Listens to whatever PipeWire is playing and outputs 24 bar heights, 30 times a second. |
 | `app/index.html` | The 640x480 dashboard. |
@@ -131,6 +131,8 @@ config rule
 **Flat visualizer.** Check that `cava` is installed and that sound is coming
 out of the Pi's default output. `wpctl inspect @DEFAULT_AUDIO_SINK@ | grep node.name`
 should name an HDMI or USB output; `auto_null` means PipeWire found no real output.
+If something else grabbed the sound device first, `systemctl --user restart wireplumber`
+makes PipeWire look again (`fuser -v /dev/snd/pcmC*p` shows who has it).
 
 **Logs:** `journalctl --user-unit mediapi-display --user-unit shairport-sync -f`
 (on Raspberry Pi OS, user services log to the system journal)

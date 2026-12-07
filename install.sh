@@ -73,6 +73,11 @@ rm -f "$HOME/.config/autostart/shairport-sync.desktop"   # left over from older 
 say "Starting AirPlay and the dashboard server"
 systemctl --user daemon-reload
 systemctl --user enable shairport-sync.service mediapi-display.service >/dev/null
+systemctl --user stop shairport-sync.service 2>/dev/null || true
+# Let PipeWire look for the HDMI output again, in case an older setup had
+# shairport-sync holding the sound device when PipeWire started.
+systemctl --user restart wireplumber.service 2>/dev/null || true
+sleep 2
 systemctl --user restart shairport-sync.service mediapi-display.service
 sudo loginctl enable-linger "$USER"   # keep them running without a login
 
