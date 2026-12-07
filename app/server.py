@@ -389,6 +389,14 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(art[0], art[1])
                 else:
                     self.send_error(404)
+            elif path.startswith("/fonts/"):
+                name = path[len("/fonts/"):]
+                font = os.path.join(HERE, "fonts", name)
+                if re.fullmatch(r"[A-Za-z0-9_-]+\.woff2", name) and os.path.isfile(font):
+                    with open(font, "rb") as f:
+                        self._send(f.read(), "font/woff2")
+                else:
+                    self.send_error(404)
             elif path == "/favicon.ico":
                 self.send_response(204)
                 self.end_headers()

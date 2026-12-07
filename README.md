@@ -3,22 +3,29 @@
 Clock, weather, AirPlay now-playing and a music visualizer for a Raspberry Pi
 hooked up to a CRT TV and a stereo.
 
-![The dashboard at 640x480: idle clock, now playing, a long title, paused](docs/preview.png)
+![The dashboard at 640x480: idle clock, now playing, a long title scrolling, paused](docs/preview.png)
 
 The Pi works as an AirPlay speaker. When the desktop sits idle, the TV switches
-to a full-screen dashboard:
+to a full-screen dashboard styled like the fluorescent display on a late-80s,
+early-90s rack stereo:
 
-- **Idle:** a big clock, the date and the current weather.
-- **While music plays:** the album art, song, artist and album, a progress bar
-  and the name of the device that's playing, with the clock and weather tucked
-  into the top corners.
-- **A spectrum visualizer** along the bottom reacts to anything the Pi is
-  playing, not just AirPlay. While a song plays, its colours come from the
-  album art.
+- **Idle:** a big seven-segment clock, the date and the current weather, with
+  weather icons that light up in combinations (cloud and rain, sun and cloud)
+  and a 7-band spectrum along the bottom. Legends across the top light up for
+  AIRPLAY, STEREO (sound is playing), DEMO (a slow wave when nothing plays) and
+  DIMMER (overnight).
+- **While music plays:** the album art, then the song, artist and album, which
+  scroll sideways when they're too long, like a CD player's display. Elapsed
+  time shows in seven-segment digits and blinks while paused. The clock and
+  weather sit across the top.
+- **The spectrum** reacts to anything the Pi is playing, not just AirPlay.
+  While a song plays it switches to 24 bands, and its colours and the progress
+  bar's come from the album art.
 
-It's built for the TV it runs on: big bold type for 480-line composite video,
-a slow few-pixel drift so nothing burns into the tube, and dimming overnight
-(11 PM to 7 AM).
+It's built for the TV it runs on: large type for 480-line composite video, a
+slow few-pixel drift so nothing burns into the tube, and dimming overnight
+(11 PM to 7 AM). The layout is drawn for 640x480 and scales to fit other
+screens.
 
 ## What you need
 
@@ -155,3 +162,6 @@ output as switched off. Reset its saved choices:
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+The dot-matrix font is DotGothic16 by Fontworks, under the SIL Open Font
+License ([app/fonts/OFL.txt](app/fonts/OFL.txt)).

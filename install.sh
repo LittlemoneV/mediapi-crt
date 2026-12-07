@@ -32,7 +32,7 @@ sudo apt-get install -y "${pkgs[@]}"
 
 say "Copying the dashboard to $APP"
 mkdir -p "$APP"
-cp "$REPO"/app/* "$APP"/
+cp -r "$REPO"/app/. "$APP"/
 chmod +x "$APP/server.py" "$APP/kiosk.sh" "$APP/idle.sh"
 
 if [ ! -f "$APP/config.json" ]; then

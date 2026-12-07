@@ -5,210 +5,362 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MediaPi</title>
 <style>
-  :root {
-    --bg: #07080a;
-    --fg: #f4ead8;
-    --dim: #b8ad9a;
-    --faint: #70685c;
-    --track: #24252a;
-    --accent: #ffb347;
-    --accent-hi: #ffd8a0;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); cursor: none; }
-  body { font-family: "DejaVu Sans", "Noto Sans", system-ui, sans-serif; font-weight: 600; line-height: 1.15; }
-  .num { font-variant-numeric: tabular-nums; }
+  /* Dot-matrix type, bundled so the screen works with no internet. */
+  @font-face { font-family: "DotGothic16"; src: url(fonts/dotgothic16-latin.woff2) format("woff2"); font-display: block;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "DotGothic16"; src: url(fonts/dotgothic16-latin-ext.woff2) format("woff2"); font-display: block;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "DotGothic16"; src: url(fonts/dotgothic16-cyrillic.woff2) format("woff2"); font-display: block;
+    unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: "DotGothic16"; src: url(fonts/dotgothic16-japanese.woff2) format("woff2"); font-display: swap;
+    unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
 
+  :root {
+    --ph-rgb: 94, 242, 214;     /* fluorescent display teal */
+    --amb-rgb: 255, 179, 71;    /* amber legends */
+    --acc-rgb: 94, 242, 214;    /* taken from the album art while a song plays */
+    --acc2-rgb: 255, 179, 71;
+    --ph: rgb(var(--ph-rgb));
+    --amb: rgb(var(--amb-rgb));
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; cursor: none; }
+  body { font-family: "DotGothic16", "DejaVu Sans Mono", monospace; line-height: 1.15; color: var(--ph); }
+
+  /* The design is 640x480; other screens get it scaled to fit. */
+  #frame { position: absolute; left: 50%; top: 50%; width: 640px; height: 480px; transform: translate(-50%, -50%); }
   /* Everything drifts a few pixels over time so nothing burns into the tube. */
   #stage { position: absolute; inset: 0; transition: transform 55s linear, opacity 8s ease; }
-  .view { position: absolute; inset: 0; transition: opacity 1.2s ease; }
+  .bezel { position: absolute; inset: 0; padding: 14px; background: #040505; }
+  .glass { position: relative; width: 100%; height: 100%; box-sizing: border-box; border-radius: 12px; background: #07100e;
+           box-shadow: inset 0 0 0 2px #16201d, inset 0 0 50px rgba(0, 0, 0, .85); overflow: hidden; }
+  .view { position: absolute; inset: 0; box-sizing: border-box; padding: 16px 26px 14px; display: flex; flex-direction: column; transition: opacity 1.2s ease; }
   .view.off { opacity: 0; }
 
-  /* ---------- idle: big clock ---------- */
-  #idle .clock { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 128px; font-weight: 700; letter-spacing: -3px; }
-  #idle .clock .ampm { font-size: 36px; letter-spacing: 0; margin-left: 10px; color: var(--dim); }
-  #idle .date { position: absolute; left: 0; right: 0; top: 192px; text-align: center; font-size: 30px; color: var(--dim); }
-  #idle .wx { position: absolute; left: 0; right: 0; top: 252px; display: flex; justify-content: center; align-items: center; gap: 14px; }
-  #idle .wx .ico svg { width: 68px; height: 68px; display: block; }
-  #idle .wx .temp { font-size: 58px; font-weight: 700; }
-  #idle .wx .meta { font-size: 23px; color: var(--fg); line-height: 1.3; }
+  /* lit and unlit legends */
+  .lit  { color: var(--ph);  text-shadow: 0 0 6px rgba(var(--ph-rgb), .75), 0 0 14px rgba(var(--ph-rgb), .3); }
+  .amb  { color: var(--amb); text-shadow: 0 0 6px rgba(var(--amb-rgb), .75), 0 0 14px rgba(var(--amb-rgb), .3); }
+  .ghost { color: rgba(var(--ph-rgb), .16); text-shadow: none; }
+  .lbl  { color: rgba(var(--ph-rgb), .42); }
+  .soft { color: rgba(var(--ph-rgb), .66); text-shadow: 0 0 6px rgba(var(--ph-rgb), .3); }
+  .lit svg { filter: drop-shadow(0 0 3px rgba(var(--ph-rgb), .8)); }
+  .ann { display: flex; align-items: center; gap: 18px; font-size: 15px; letter-spacing: 2px; white-space: nowrap; }
+  .ann span { display: inline-flex; align-items: center; gap: 5px; }
+  .ann svg { width: 11px; height: 11px; display: block; }
+  .blinkoff { opacity: .2; }
 
-  /* ---------- playing: header + now playing ---------- */
-  #play .head { position: absolute; left: 26px; right: 26px; top: 18px; display: flex; justify-content: space-between; align-items: flex-start; }
-  #play .clock { font-size: 44px; font-weight: 700; letter-spacing: -1px; }
-  #play .clock .ampm { font-size: 18px; letter-spacing: 0; margin-left: 5px; color: var(--dim); }
-  #play .date { font-size: 19px; color: var(--dim); margin-top: 1px; }
-  #play .wx { display: flex; align-items: center; gap: 10px; }
-  #play .wx .ico svg { width: 48px; height: 48px; display: block; }
-  #play .wx .temp { font-size: 40px; font-weight: 700; }
-  #play .wx .hl { font-size: 22px; color: var(--fg); line-height: 1.15; }
+  /* seven-segment digits (built by script) */
+  .d7row { display: flex; align-items: center; transform: skewX(-6deg); transform-origin: bottom left; }
+  .d7 { position: relative; flex: none; }
+  .d7 i { position: absolute; border-radius: 6px; background: rgba(var(--ph-rgb), .07); }
+  .d7 i.on { background: var(--ph); box-shadow: 0 0 6px rgba(var(--ph-rgb), .8), 0 0 16px rgba(var(--ph-rgb), .35); }
+  .d7.sm i { border-radius: 3px; }
+  .d7.sm i.on { box-shadow: 0 0 4px rgba(var(--ph-rgb), .8), 0 0 10px rgba(var(--ph-rgb), .3); }
+  .colon { display: flex; flex-direction: column; flex: none; }
+  .colon i { display: block; border-radius: 2px; background: rgba(var(--ph-rgb), .07); }
+  .colon.on i { background: var(--ph); box-shadow: 0 0 6px rgba(var(--ph-rgb), .8), 0 0 16px rgba(var(--ph-rgb), .35); }
 
-  #play .np { position: absolute; left: 26px; right: 26px; top: 96px; height: 226px; display: flex; gap: 22px; }
-  .art { width: 226px; height: 226px; flex: none; border-radius: 8px; overflow: hidden; background: #15161b; position: relative; box-shadow: 0 0 0 2px rgba(255,255,255,.07); }
+  .ampm { display: flex; flex-direction: column; letter-spacing: 2px; }
+  .spec { position: relative; flex: none; }
+  .spec canvas { display: block; width: 100%; }
+  .spec .labels { position: relative; height: 18px; margin-top: 6px; }
+  .spec .labels span { position: absolute; top: 0; transform: translateX(-50%); color: rgba(var(--ph-rgb), .6); font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+  .wxi { display: flex; gap: 9px; }
+  .wxi span { display: block; }
+  .wxi svg { width: 24px; height: 24px; display: block; }
+  .wx { visibility: hidden; }
+  .has-wx .wx { visibility: visible; }
+
+  /* ---------- idle ---------- */
+  #idle .top { display: flex; justify-content: space-between; align-items: center; height: 26px; }
+  #idle .clockrow { display: flex; align-items: flex-end; gap: 22px; height: 128px; margin-top: 12px; }
+  #idle .d7row { gap: 12px; }
+  #idle .ampm { gap: 6px; font-size: 24px; padding-bottom: 4px; }
+  #idle .secs { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding-bottom: 6px; }
+  #idle .secs .lbl { font-size: 13px; letter-spacing: 2px; }
+  #idle .secs .lit { font-size: 34px; }
+  #idle .daterow { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 14px; }
+  #idle .col { display: flex; flex-direction: column; gap: 2px; }
+  #idle .col.r { align-items: flex-end; }
+  #idle .daterow .lbl { font-size: 13px; letter-spacing: 2px; }
+  #idle .big { font-size: 32px; letter-spacing: 3px; white-space: nowrap; }
+  #idle .hl { font-size: 24px; letter-spacing: 3px; white-space: pre; }
+  #idle .spec { margin-top: auto; }
+
+  /* ---------- now playing ---------- */
+  #play .head { display: flex; justify-content: space-between; align-items: center; height: 54px; }
+  #play .pclock { display: flex; align-items: flex-end; gap: 10px; }
+  #play .pclock .d7row { gap: 6px; }
+  #play .ampm { gap: 2px; font-size: 14px; }
+  #play .pdate { font-size: 22px; letter-spacing: 2px; white-space: nowrap; }
+  #play .pwx { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: pre; }
+  #play .pwx .now { font-size: 24px; letter-spacing: 2px; }
+  #play .pwx .hl { font-size: 22px; letter-spacing: 2px; }
+  #play .np { display: flex; gap: 22px; height: 214px; margin-top: 14px; }
+  .art { position: relative; width: 214px; height: 214px; flex: none; border-radius: 6px; overflow: hidden; background: #0a1412;
+         box-shadow: 0 0 0 2px #16201d, 0 0 26px rgba(var(--acc-rgb), .32); transition: box-shadow 1s ease; }
   .art img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .6s ease; }
   .art.loaded img { opacity: 1; }
-  .art .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--faint); transition: opacity .6s ease; }
-  .art .note svg { width: 110px; height: 110px; }
+  .art .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(var(--ph-rgb), .38); transition: opacity .6s ease; }
+  .art .note svg { width: 96px; height: 96px; filter: drop-shadow(0 0 6px rgba(var(--ph-rgb), .45)); }
   .art.loaded .note { opacity: 0; }
-
-  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
-  .info > * { flex: none; }
-  .status { font-size: 17px; color: var(--accent); letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
-  .title { font-size: 32px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .artist { font-size: 24px; color: var(--accent-hi); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .album { font-size: 18px; color: var(--dim); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .prog { margin-top: 16px; }
-  .bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
-  .times { display: flex; justify-content: space-between; font-size: 19px; color: var(--dim); margin-top: 6px; }
-
-  /* ---------- visualizer ---------- */
-  #viz { position: absolute; left: 26px; right: 26px; bottom: 14px; height: 122px; width: calc(100% - 52px); transition: opacity 1.2s ease; }
-  body[data-mode="idle"] #viz { opacity: .45; }
-  body.quiet #viz { opacity: .12; }
+  .art .sheen { position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 42%); pointer-events: none; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .info .ann { font-size: 14px; gap: 14px; }
+  .info .src { overflow: hidden; text-overflow: ellipsis; min-width: 0; display: block !important; }
+  .mq { overflow: hidden; white-space: nowrap; text-transform: uppercase; }
+  .mq span { display: inline-block; }
+  @keyframes mq { 0%, 20% { transform: translateX(0); } 80%, 100% { transform: translateX(calc(var(--dx) * -1)); } }
+  .title { font-size: 30px; letter-spacing: 1px; margin-top: 10px; }
+  .artist { font-size: 24px; letter-spacing: 1px; margin-top: 4px; }
+  .album { font-size: 19px; letter-spacing: 1px; margin-top: 3px; }
+  .trow { display: flex; align-items: flex-end; gap: 12px; margin-top: 12px; }
+  .trow .d7row { gap: 5px; }
+  .trow .dur { font-size: 20px; letter-spacing: 2px; padding-bottom: 1px; }
+  .pbar { display: flex; gap: 2px; height: 8px; margin-top: 10px; }
+  .pbar i { flex: 1; border-radius: 1px; background: rgba(var(--acc-rgb), .1); }
+  .pbar i.on { background: rgb(var(--acc-rgb)); box-shadow: 0 0 5px rgba(var(--acc-rgb), .7); }
+  .prog { transition: opacity .4s ease; }
+  .prog.none { opacity: 0; }
+  #play .spec { margin-top: auto; }
+  #play .spec .labels { height: 15px; margin-top: 4px; }
+  #play .spec .labels span { font-size: 12px; color: rgba(var(--ph-rgb), .42); }
 </style>
 </head>
-<body data-mode="idle">
+<body>
+<div id="frame">
 <div id="stage">
+<div class="bezel"><div class="glass">
 
   <section id="idle" class="view">
-    <div class="clock"></div>
-    <div class="date"></div>
-    <div class="wx">
-      <div class="ico"></div>
-      <div class="temp num"></div>
-      <div class="meta"></div>
+    <div class="top">
+      <div class="ann">
+        <span data-a="airplay" class="ghost">AIRPLAY</span>
+        <span data-a="stereo" class="ghost">STEREO</span>
+        <span data-a="demo" class="ghost">DEMO</span>
+        <span data-a="dimmer" class="ghost">DIMMER</span>
+      </div>
+      <div class="wxi wx"></div>
     </div>
+    <div class="clockrow">
+      <div class="d7row" id="clockBig"></div>
+      <div class="ampm"><span data-a="am" class="ghost">AM</span><span data-a="pm" class="ghost">PM</span></div>
+      <div class="secs"><span class="lbl">SEC</span><span class="lit" id="secs">00</span></div>
+    </div>
+    <div class="daterow">
+      <div class="col"><span class="lbl">DATE</span><span class="lit big" id="dateBig"></span></div>
+      <div class="col r wx">
+        <span class="lbl" id="wxLabel">OUTSIDE</span>
+        <span class="lit big" id="wxNow"></span>
+        <span class="amb hl" id="wxHL"></span>
+      </div>
+    </div>
+    <div class="spec" id="specIdle"><canvas height="117" style="height:117px"></canvas><div class="labels"></div></div>
   </section>
 
   <section id="play" class="view off">
     <div class="head">
-      <div>
-        <div class="clock"></div>
-        <div class="date"></div>
+      <div class="pclock">
+        <div class="d7row" id="clockSmall"></div>
+        <div class="ampm"><span data-a="am" class="ghost">AM</span><span data-a="pm" class="ghost">PM</span></div>
       </div>
-      <div class="wx">
-        <div class="ico"></div>
-        <div class="temp num"></div>
-        <div class="hl num"></div>
-      </div>
+      <div class="pdate lit" id="dateSmall"></div>
+      <div class="pwx wx"><span class="lit now" id="pwxNow"></span><span class="amb hl" id="pwxHL"></span></div>
     </div>
     <div class="np">
       <div class="art">
         <div class="note"><svg viewBox="0 0 64 64" fill="currentColor"><path d="M24 12 L52 6 V42 a8 7 0 1 1 -4 -6 V17 L28 21 V48 a8 7 0 1 1 -4 -6 Z"/></svg></div>
         <img alt="">
+        <div class="sheen"></div>
       </div>
       <div class="info">
-        <div class="status">Now playing</div>
-        <div class="title"></div>
-        <div class="artist"></div>
-        <div class="album"></div>
+        <div class="ann">
+          <span data-a="play" class="ghost"><svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1 L11 6 L2 11 Z"/></svg>PLAY</span>
+          <span data-a="pause" class="ghost"><svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1 H5 V11 H2 Z M7 1 H10 V11 H7 Z"/></svg>PAUSE</span>
+          <span data-a="air" class="lit">AIRPLAY</span>
+          <span class="src lbl"></span>
+        </div>
+        <div class="mq title lit"><span></span></div>
+        <div class="mq artist amb"><span></span></div>
+        <div class="mq album soft"><span></span></div>
         <div class="prog">
-          <div class="bar"><i></i></div>
-          <div class="times num"><span class="t-pos"></span><span class="t-dur"></span></div>
+          <div class="trow"><div class="d7row" id="elapsed"></div><span class="dur lbl"></span></div>
+          <div class="pbar"></div>
         </div>
       </div>
     </div>
+    <div class="spec" id="specPlay"><canvas height="87" style="height:87px"></canvas><div class="labels"></div></div>
   </section>
 
-  <canvas id="viz"></canvas>
+</div></div>
+</div>
 </div>
 
 <script>
 "use strict";
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => document.querySelectorAll(s);
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
 
 let S = null;          // latest state from the server
 let offset = 0;        // server clock minus browser clock, in seconds
-let accent = "#ffb347", accentHi = "#ffd8a0";
+let scale = 1;
 const serverNow = () => Date.now() / 1000 + offset;
+
+const PH = [94, 242, 214], AMB = [255, 179, 71];
+let ACC = PH, ACC2 = AMB;                 // spectrum colours while a song plays
+
+function lit(el, on, cls = "lit") {
+  el.classList.toggle(cls, !!on);
+  el.classList.toggle("ghost", !on);
+}
+const ann = (scope, name) => $$(`${scope} [data-a="${name}"]`);
+
+/* ---------------- seven-segment digits ---------------- */
+const SEGS = { "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg",
+               "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg", " ": "", "-": "g" };
+
+class Seg7 {
+  constructor(el, w, h, t, small) {
+    Object.assign(this, { el, w, h, t, small, pattern: null, digits: [], colons: [] });
+  }
+  build(pattern) {
+    const { w: W, h: H, t: T } = this, G = this.small ? 1 : 2;
+    const geo = {
+      a: [T / 2 + G, 0, W - T - 2 * G, T],
+      b: [W - T, T / 2 + G, T, H / 2 - T - 2 * G],
+      c: [W - T, H / 2 + T / 2 + G, T, H / 2 - T - 2 * G],
+      d: [T / 2 + G, H - T, W - T - 2 * G, T],
+      e: [0, H / 2 + T / 2 + G, T, H / 2 - T - 2 * G],
+      f: [0, T / 2 + G, T, H / 2 - T - 2 * G],
+      g: [T / 2 + G, H / 2 - T / 2, W - T - 2 * G, T],
+    };
+    this.el.textContent = "";
+    this.digits = []; this.colons = [];
+    for (const ch of pattern) {
+      if (ch === ":") {
+        const c = document.createElement("div");
+        const dot = Math.round(T * 0.92);
+        c.className = "colon";
+        c.style.gap = Math.round(H * 0.27) + "px";
+        c.style.padding = `0 ${Math.max(1, Math.round(T * 0.3))}px`;
+        c.innerHTML = `<i style="width:${dot}px;height:${dot}px"></i><i style="width:${dot}px;height:${dot}px"></i>`;
+        this.el.appendChild(c);
+        this.colons.push(c);
+      } else {
+        const d = document.createElement("div");
+        d.className = "d7" + (this.small ? " sm" : "");
+        d.style.width = W + "px";
+        d.style.height = H + "px";
+        const segs = {};
+        for (const k of "abcdefg") {
+          const i = document.createElement("i");
+          const [x, y, w, h] = geo[k];
+          i.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+          d.appendChild(i);
+          segs[k] = i;
+        }
+        this.el.appendChild(d);
+        this.digits.push(segs);
+      }
+    }
+    this.pattern = pattern;
+  }
+  set(text, colonOn = true) {
+    const pattern = text.replace(/[^:]/g, "#");
+    if (pattern !== this.pattern) this.build(pattern);
+    const chars = text.replace(/:/g, "");
+    this.digits.forEach((segs, n) => {
+      const on = SEGS[chars[n]] || "";
+      for (const k in segs) segs[k].classList.toggle("on", on.includes(k));
+    });
+    this.colons.forEach((c) => c.classList.toggle("on", colonOn));
+  }
+}
+
+const clockBig = new Seg7($("#clockBig"), 66, 124, 13, false);
+const clockSmall = new Seg7($("#clockSmall"), 24, 44, 5, true);
+const elapsed = new Seg7($("#elapsed"), 20, 36, 5, true);
 
 /* ---------------- weather ---------------- */
 function wmo(code) {
-  if (code === 0) return ["clear", "Clear"];
-  if (code === 1) return ["clear", "Mostly clear"];
-  if (code === 2) return ["partly", "Partly cloudy"];
-  if (code === 3) return ["cloudy", "Overcast"];
-  if (code === 45 || code === 48) return ["fog", "Fog"];
-  if (code >= 51 && code <= 57) return ["rain", "Drizzle"];
-  if (code >= 61 && code <= 65) return ["rain", "Rain"];
-  if (code === 66 || code === 67) return ["rain", "Freezing rain"];
-  if (code >= 71 && code <= 77) return ["snow", "Snow"];
-  if (code >= 80 && code <= 82) return ["rain", "Showers"];
-  if (code === 85 || code === 86) return ["snow", "Snow showers"];
-  if (code >= 95) return ["storm", "Thunderstorms"];
+  if (code === 0) return ["clear", "CLEAR"];
+  if (code === 1) return ["clear", "FAIR"];
+  if (code === 2) return ["partly", "PT CLOUDY"];
+  if (code === 3) return ["cloudy", "OVERCAST"];
+  if (code === 45 || code === 48) return ["fog", "FOG"];
+  if (code >= 51 && code <= 57) return ["rain", "DRIZZLE"];
+  if (code >= 61 && code <= 65) return ["rain", "RAIN"];
+  if (code === 66 || code === 67) return ["rain", "ICE RAIN"];
+  if (code >= 71 && code <= 77) return ["snow", "SNOW"];
+  if (code >= 80 && code <= 82) return ["rain", "SHOWERS"];
+  if (code === 85 || code === 86) return ["snow", "SNOW SHWR"];
+  if (code >= 95) return ["storm", "T-STORM"];
   return ["cloudy", ""];
 }
 
-function icon(kind, isDay) {
-  const sun = '<circle cx="32" cy="32" r="11"/>' +
-    [0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
-      const r = (a * Math.PI) / 180;
-      const p = (d) => (32 + Math.cos(r) * d).toFixed(1) + " " + (32 + Math.sin(r) * d).toFixed(1);
-      return `<path d="M${p(18)} L${p(25)}"/>`;
-    }).join("");
-  const moon = '<path d="M38 12 a20 20 0 1 0 14 32 a16 16 0 1 1 -14 -32 Z"/>';
-  const cloud = (dy = 0, fill = "none") =>
-    `<path transform="translate(0 ${dy})" fill="${fill}" d="M19 48 H45 a10 10 0 0 0 1 -20 a14 14 0 0 0 -27 -2 a11 11 0 0 0 0 22 Z"/>`;
-  let body;
-  switch (kind) {
-    case "clear": body = isDay ? sun : moon; break;
-    case "partly":
-      body = `<g transform="translate(-9 -10) scale(.85)">${isDay ? sun : moon}</g>` + cloud(4, "var(--bg)");
-      break;
-    case "cloudy": body = cloud(-2); break;
-    case "fog": body = '<path d="M12 24 H52 M8 34 H56 M12 44 H52"/>'; break;
-    case "rain": body = cloud(-8) + '<path d="M24 50 l-4 9 M34 50 l-4 9 M44 50 l-4 9"/>'; break;
-    case "snow":
-      body = cloud(-8) + '<g fill="currentColor" stroke="none"><circle cx="22" cy="53" r="3"/><circle cx="32" cy="58" r="3"/><circle cx="42" cy="53" r="3"/></g>';
-      break;
-    case "storm":
-      body = cloud(-8) + '<path fill="var(--accent)" stroke="var(--accent)" stroke-width="2" d="M34 42 L26 54 H33 L29 63 L41 49 H34 L38 42 Z"/>';
-      break;
-    default: body = cloud(-2);
-  }
-  return `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-}
+// Weather legends, lit in combinations like the fixed icons on an old display.
+const WX_ICONS = {
+  sun: '<circle cx="16" cy="16" r="5.5"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+    const r = (a * Math.PI) / 180, p = (d) => `${(16 + Math.cos(r) * d).toFixed(1)} ${(16 + Math.sin(r) * d).toFixed(1)}`;
+    return `<path d="M${p(10)} L${p(14)}"/>`;
+  }).join(""),
+  moon: '<path d="M19 4 a12 12 0 1 0 9 18 a10 10 0 1 1 -9 -18 Z"/>',
+  cloud: '<path d="M9 24 H23 a5.5 5.5 0 0 0 .5 -11 a7.5 7.5 0 0 0 -14.5 -1 a6 6 0 0 0 0 12 Z"/>',
+  rain: '<path d="M11 5 L7 15 M19 5 L15 15 M15 17 L11 27 M23 17 L19 27"/>',
+  snow: '<g fill="currentColor" stroke="none"><circle cx="9" cy="9" r="2.6"/><circle cx="22" cy="8" r="2.6"/><circle cx="15" cy="17" r="2.6"/><circle cx="8" cy="25" r="2.6"/><circle cx="23" cy="24" r="2.6"/></g>',
+  bolt: '<path fill="currentColor" stroke="none" d="M18 3 L8 18 H15 L12 29 L24 13 H17 L21 3 Z"/>',
+  fog: '<path d="M5 10 H27 M3 16 H29 M5 22 H27"/>',
+};
+$(".wxi").innerHTML = Object.entries(WX_ICONS).map(([k, body]) =>
+  `<span data-w="${k}" class="ghost"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg></span>`
+).join("");
 
 function renderWeather(w) {
-  $$(".wx").forEach((el) => (el.style.visibility = w ? "visible" : "hidden"));
+  document.body.classList.toggle("has-wx", !!w);
   if (!w) return;
-  const [kind, desc] = wmo(w.code);
-  const svg = icon(kind, w.is_day);
-  const deg = (v) => (v == null ? "–" : Math.round(v) + "°");
-  $$(".wx .ico").forEach((el) => (el.innerHTML = svg));
-  $$(".wx .temp").forEach((el) => (el.textContent = deg(w.temp)));
-  const lines = [desc, `H ${deg(w.high)}  L ${deg(w.low)}`];
-  if (w.precip != null && w.precip >= 20) lines.push(`Precip ${w.precip}%`);
-  $("#idle .wx .meta").innerHTML = lines.map(esc).join("<br>");
-  $("#play .wx .hl").innerHTML = `H ${esc(deg(w.high))}<br>L ${esc(deg(w.low))}`;
+  const [kind, word] = wmo(w.code);
+  const deg = (v) => (v == null ? "--" : String(Math.round(v)));
+  const now = `${deg(w.temp)}${w.unit || "°"} ${word}`.trim();
+  const hl = `HI ${deg(w.high)}  LO ${deg(w.low)}`;
+  $("#wxNow").textContent = now;
+  $("#wxHL").textContent = hl;
+  $("#pwxNow").textContent = now;
+  $("#pwxHL").textContent = hl;
+  $("#wxLabel").textContent = w.precip != null && w.precip >= 20 ? `OUTSIDE · PRECIP ${w.precip}%` : "OUTSIDE";
+  const sky = w.is_day ? "sun" : "moon";
+  const on = { clear: [sky], partly: [sky, "cloud"], cloudy: ["cloud"], fog: ["fog"],
+               rain: ["cloud", "rain"], snow: ["cloud", "snow"], storm: ["cloud", "rain", "bolt"] }[kind] || [];
+  $$(".wxi [data-w]").forEach((el) => lit(el, on.includes(el.dataset.w)));
 }
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/* ---------------- clock, date, drift, night dimming ---------------- */
+function dateText(d) {
+  const loc = navigator.language || "en-US";
+  const part = (o) => d.toLocaleDateString(loc, o).replace(/\.$/, "").toUpperCase();
+  return `${part({ weekday: "short" })} ${part({ month: "short" })} ${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/* ---------------- clock, drift, night dimming ---------------- */
-let lastClock = "";
 function tick() {
   const d = new Date();
-  const h = d.getHours();
-  const m = String(d.getMinutes()).padStart(2, "0");
-  let main, ampm = "";
-  if (S && S.clock_24h) main = `${String(h).padStart(2, "0")}:${m}`;
-  else { ampm = h < 12 ? "AM" : "PM"; main = `${h % 12 || 12}:${m}`; }
-  const key = main + ampm + d.getDate();
-  if (key !== lastClock) {
-    lastClock = key;
-    const html = `<span class="num">${main}</span>` + (ampm ? `<span class="ampm">${ampm}</span>` : "");
-    $$(".clock").forEach((el) => (el.innerHTML = html));
-    $("#idle .date").textContent = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-    $("#play .date").textContent = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-  }
-  $("#stage").style.opacity = h >= 23 || h < 7 ? 0.55 : 1;   // dimmer overnight
-  updateMode();
-  updateProgress();
+  const h = d.getHours(), m = String(d.getMinutes()).padStart(2, "0"), sec = d.getSeconds();
+  const h24 = !!(S && S.clock_24h);
+  const hh = h24 ? String(h).padStart(2, "0") : String(h % 12 || 12).padStart(2, " ");
+  const blink = sec % 2 === 0;
+  clockBig.set(`${hh}:${m}`, blink);
+  clockSmall.set(`${hh}:${m}`, blink);
+  $$(".ampm").forEach((el) => (el.style.display = h24 ? "none" : ""));
+  ann("body", "am").forEach((el) => lit(el, h < 12));
+  ann("body", "pm").forEach((el) => lit(el, h >= 12));
+  $("#secs").textContent = String(sec).padStart(2, "0");
+  const dt = dateText(d);
+  $("#dateBig").textContent = dt;
+  $("#dateSmall").textContent = dt;
+
+  const night = h >= 23 || h < 7;
+  $("#stage").style.opacity = night ? 0.55 : 1;            // dimmer overnight
+  ann("#idle", "dimmer").forEach((el) => lit(el, night));
+  ann("#idle", "airplay").forEach((el) => lit(el, S && S.status !== "stopped"));
+  updateMode(blink);
+  updateProgress(blink);
 }
 
 function drift() {
@@ -218,17 +370,41 @@ function drift() {
   $("#stage").style.transform = `translate(${x}px, ${y}px)`;
 }
 
+function fit() {
+  scale = Math.min(innerWidth / 640, innerHeight / 480) || 1;
+  $("#frame").style.transform = `translate(-50%, -50%) scale(${scale})`;
+  SPECS.forEach(sizeSpec);
+}
+
+/* ---------------- scrolling text, like a CD player's display ---------------- */
+function setText(el, text) {
+  const span = el.firstElementChild;
+  if (span.textContent === text) return;
+  span.textContent = text;
+  scrollIfLong(el);
+}
+
+function scrollIfLong(el) {
+  const span = el.firstElementChild;
+  span.style.animation = "none";
+  void span.offsetWidth;
+  const over = span.offsetWidth - el.clientWidth;
+  if (over > 2) {
+    const dx = over + 8;
+    span.style.setProperty("--dx", dx + "px");
+    span.style.animation = `mq ${Math.max(7, dx / 32 / 0.6).toFixed(1)}s linear infinite`;
+  }
+}
+
 /* ---------------- now playing ---------------- */
 const img = $(".art img");
 let shownArt = -1;
 
 function renderTrack() {
-  const title = S.title || (S.status !== "stopped" ? "AirPlay" : "");
-  const t = $("#play .title");
-  t.textContent = title;
-  t.style.fontSize = title.length > 36 ? "25px" : title.length > 20 ? "28px" : "32px";
-  $("#play .artist").textContent = S.artist || "";
-  $("#play .album").textContent = S.album || "";
+  setText($("#play .title"), S.title || (S.status !== "stopped" ? "AirPlay" : ""));
+  setText($("#play .artist"), S.artist || "");
+  setText($("#play .album"), S.album || "");
+  $("#play .src").textContent = S.source ? S.source.toUpperCase() : "";
   if (S.art_version !== shownArt) {
     shownArt = S.art_version;
     if (S.has_art) img.src = `/art?v=${S.art_version}`;
@@ -239,55 +415,83 @@ function renderTrack() {
 function noArt() {
   $(".art").classList.remove("loaded");
   img.removeAttribute("src");
-  setAccent("#ffb347", "#ffd8a0");
+  setAccent(null);
 }
 
 img.addEventListener("load", () => {
   $(".art").classList.add("loaded");
-  const c = accentFrom(img);
-  if (c) setAccent(c[0], c[1]); else setAccent("#ffb347", "#ffd8a0");
+  setAccent(paletteFrom(img));
 });
 img.addEventListener("error", noArt);
 
-function setAccent(a, hi) {
-  accent = a; accentHi = hi;
-  document.documentElement.style.setProperty("--accent", a);
-  document.documentElement.style.setProperty("--accent-hi", hi);
+function setAccent(pal) {
+  [ACC, ACC2] = pal || [PH, AMB];
+  const root = document.documentElement.style;
+  root.setProperty("--acc-rgb", ACC.join(", "));
+  root.setProperty("--acc2-rgb", ACC2.join(", "));
 }
 
-// Pull a strong colour out of the cover so the bars and text match it.
-function accentFrom(image) {
+// Pull the cover's strongest colour, and a second one if it has one, for the
+// spectrum and the progress bar. Black-and-white covers keep the display colours.
+function paletteFrom(image) {
   try {
     const c = document.createElement("canvas");
-    c.width = c.height = 24;
-    const g = c.getContext("2d");
-    g.drawImage(image, 0, 0, 24, 24);
-    const d = g.getImageData(0, 0, 24, 24).data;
-    let r = 0, gr = 0, b = 0, w = 0, satSum = 0;
+    c.width = c.height = 32;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(image, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data;
+    const B = 24, w = new Array(B).fill(0), vx = new Array(B).fill(0), vy = new Array(B).fill(0);
+    let satSum = 0;
     for (let i = 0; i < d.length; i += 4) {
-      const R = d[i], G = d[i + 1], B = d[i + 2];
-      const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
-      const sat = mx ? (mx - mn) / mx : 0, lum = (mx + mn) / 510;
-      const wt = 0.02 + sat * sat * (lum > 0.12 && lum < 0.95 ? 1 : 0.15);
-      r += R * wt; gr += G * wt; b += B * wt; w += wt; satSum += sat;
+      const [h, sat, lum, val] = hsv(d[i], d[i + 1], d[i + 2]);
+      satSum += sat;
+      if (sat < 0.18) continue;
+      const wt = sat * sat * val * (lum > 0.12 && lum < 0.95 ? 1 : 0.1);   // bright colours count most
+      const b = Math.floor(h * B) % B;
+      w[b] += wt;
+      vx[b] += Math.cos(h * 2 * Math.PI) * wt;
+      vy[b] += Math.sin(h * 2 * Math.PI) * wt;
     }
-    if (satSum / (d.length / 4) < 0.12) return null;   // black & white cover
-    let [h, s] = rgbToHsl(r / w, gr / w, b / w);
-    s = Math.max(s, 0.55);
-    return [`hsl(${Math.round(h * 360)} ${Math.round(s * 100)}% 60%)`,
-            `hsl(${Math.round(h * 360)} ${Math.round(Math.min(s, 0.8) * 100)}% 78%)`];
+    if (satSum / (d.length / 4) < 0.12) return null;
+    const near = (a, b) => Math.min(Math.abs(a - b), B - Math.abs(a - b));
+    const at = (i) => w[(i + B) % B];
+    const sw = w.map((v, i) => v + 0.6 * (at(i - 1) + at(i + 1)) + 0.3 * (at(i - 2) + at(i + 2)));
+    const hueAt = (i) => {
+      let x = 0, y = 0;
+      for (let j = i - 2; j <= i + 2; j++) { x += vx[(j + B) % B]; y += vy[(j + B) % B]; }
+      return ((Math.atan2(y, x) / (2 * Math.PI)) + 1) % 1;
+    };
+    let p = 0;
+    for (let i = 1; i < B; i++) if (sw[i] > sw[p]) p = i;
+    if (!sw[p]) return null;
+    let s = -1;
+    for (let i = 0; i < B; i++) if (near(i, p) >= 4 && sw[i] >= 0.18 * sw[p] && (s < 0 || sw[i] > sw[s])) s = i;
+    const hp = hueAt(p);
+    return [glowColor(hp, false), s >= 0 ? glowColor(hueAt(s), false) : glowColor(hp, true)];
   } catch (e) {
     return null;
   }
 }
 
-function rgbToHsl(r, g, b) {
-  r /= 255; g /= 255; b /= 255;
-  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
-  if (mx === mn) return [0, 0, l];
-  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [h / 6, s, l];
+function hsv(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dd = mx - mn;
+  let h = 0;
+  if (dd) h = mx === r ? ((g - b) / dd + 6) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4;
+  return [h / 6, mx ? dd / mx : 0, (mx + mn) / 510, mx / 255];
+}
+
+// Bright and saturated, the way a fluorescent segment glows. Blues get a lift
+// because they look dim on a CRT.
+function glowColor(h, lighter) {
+  const deg = h * 360;
+  let l = deg > 200 && deg < 290 ? 0.68 : 0.6;
+  if (lighter) l = Math.min(0.84, l + 0.18);
+  const s = lighter ? 0.75 : 0.9;
+  const f = (n) => {
+    const k = (n + h * 12) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
 }
 
 function mode() {
@@ -298,74 +502,132 @@ function mode() {
   return "idle";
 }
 
-function updateMode() {
+let lastMode = "";
+function updateMode(blink = true) {
   const m = mode();
-  document.body.dataset.mode = m;
-  $("#idle").classList.toggle("off", m !== "idle");
-  $("#play").classList.toggle("off", m !== "play");
-  const paused = S && S.status === "paused" && serverNow() - S.status_since > 1.5;
-  $("#play .status").textContent = paused ? "Paused" : "Now playing";
+  if (m !== lastMode) {
+    lastMode = m;
+    $("#idle").classList.toggle("off", m !== "idle");
+    $("#play").classList.toggle("off", m !== "play");
+    if (m === "play") $$(".mq").forEach(scrollIfLong);
+  }
+  const paused = !!(S && S.status === "paused" && serverNow() - S.status_since > 1.5);
+  ann("#play", "play").forEach((el) => lit(el, S && S.status === "playing"));
+  ann("#play", "pause").forEach((el) => { lit(el, paused); el.classList.toggle("blinkoff", paused && !blink); });
 }
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const PBAR = 40;
+$(".pbar").innerHTML = "<i></i>".repeat(PBAR);
+const pbarSegs = $$(".pbar i");
 
-function updateProgress() {
+function updateProgress(blink = true) {
   const p = S && S.progress;
   const box = $("#play .prog");
-  if (!p || !p.dur) { box.style.visibility = "hidden"; return; }
-  box.style.visibility = "visible";
-  let pos = p.pos + (S.status === "playing" ? serverNow() - p.t0 : 0);
+  if (!p || !p.dur) { box.classList.add("none"); return; }
+  box.classList.remove("none");
+  const playing = S.status === "playing";
+  let pos = p.pos + (playing ? serverNow() - p.t0 : 0);
   pos = Math.max(0, Math.min(pos, p.dur));
-  $("#play .bar i").style.width = ((pos / p.dur) * 100).toFixed(2) + "%";
-  $("#play .t-pos").textContent = fmt(pos);
-  $("#play .t-dur").textContent = fmt(p.dur);
+  elapsed.set(fmt(pos));
+  $("#elapsed").classList.toggle("blinkoff", !playing && !blink);   // time blinks while paused
+  $("#play .dur").textContent = "/ " + fmt(p.dur);
+  const on = Math.round((pos / p.dur) * PBAR);
+  pbarSegs.forEach((el, i) => el.classList.toggle("on", i < on));
 }
 
-/* ---------------- visualizer ---------------- */
-const cv = $("#viz"), g = cv.getContext("2d");
-let target = [], cur = [], peaks = [], lastBars = 0, lastFrame = 0, loudAt = 0;
+/* ---------------- spectrum ---------------- */
+// cava sends 24 bars. Idle shows 7 bands, like the graphic equalizer's display;
+// a song gets all 24 in the album's colours.
+const BAND_LABELS = ["63", "160", "400", "1k", "2.5k", "6.3k", "16k"];
+const GROUPS = [[0, 3], [3, 6], [6, 10], [10, 14], [14, 18], [18, 21], [21, 24]];
+const TILT = [1, 1, 1, 1.04, 1.1, 1.2, 1.35];
+const SPECS = [
+  { el: $("#specIdle"), n: 7, rows: 12, hiRow: 9, gx: 0, segW: 58, labelAt: [0, 1, 2, 3, 4, 5, 6] },
+  { el: $("#specPlay"), n: 24, rows: 10, hiRow: 7, gx: 4, labelAt: [0, 4, 8, 12, 15, 19, 23] },
+];
+SPECS.forEach((sp) => {
+  sp.cv = $("canvas", sp.el);
+  sp.g = sp.cv.getContext("2d");
+  sp.cur = new Array(sp.n).fill(0);
+  sp.peak = new Array(sp.n).fill(0);
+  $(".labels", sp.el).innerHTML = BAND_LABELS.map((l) => `<span>${l}</span>`).join("");
+});
 
-function sizeCanvas() {
-  const dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(cv.clientWidth * dpr);
-  cv.height = Math.round(cv.clientHeight * dpr);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+function sizeSpec(sp) {
+  const W = sp.el.clientWidth, H = sp.cv.clientHeight;
+  const k = (window.devicePixelRatio || 1) * scale;
+  sp.cv.width = Math.round(W * k);
+  sp.cv.height = Math.round(H * k);
+  sp.g.setTransform(k, 0, 0, k, 0, 0);
+  sp.W = W; sp.H = H;
+  const pad = 3;
+  if (sp.segW) { sp.cw = sp.segW; sp.gx = (W - 2 * pad - sp.n * sp.cw) / (sp.n - 1); }
+  else sp.cw = (W - 2 * pad - sp.gx * (sp.n - 1)) / sp.n;
+  sp.sh = (H - 2 * pad - 3 * (sp.rows - 1)) / sp.rows;
+  sp.pad = pad;
+  $$(".labels span", sp.el).forEach((el, i) => {
+    el.style.left = (pad + sp.labelAt[i] * (sp.cw + sp.gx) + sp.cw / 2).toFixed(1) + "px";
+  });
 }
+
+const rgba = (c, a) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
+
+function drawSpec(sp, vals, lo, hi) {
+  const g = sp.g, { W, H, n, rows, cw, sh, gx, pad } = sp;
+  g.clearRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) {
+    const t = Math.max(0, Math.min(1, vals[i] || 0));
+    sp.cur[i] += (t - sp.cur[i]) * (t > sp.cur[i] ? 0.6 : 0.22);
+    sp.peak[i] = Math.max(sp.peak[i] - 0.012, sp.cur[i]);
+    const litRows = Math.round(sp.cur[i] * rows);
+    const pk = Math.min(rows - 1, Math.round(sp.peak[i] * rows) - 1);
+    const x = pad + i * (cw + gx);
+    for (let k = 0; k < rows; k++) {
+      const y = H - pad - (k + 1) * sh - k * 3;
+      const c = k >= sp.hiRow ? hi : lo;
+      if (k < litRows || (k === pk && pk > 0)) {
+        g.fillStyle = rgba(c, 0.14); g.fillRect(x - 2.5, y - 2.5, cw + 5, sh + 5);
+        g.fillStyle = rgba(c, 0.3);  g.fillRect(x - 1, y - 1, cw + 2, sh + 2);
+        g.fillStyle = rgba(c, 1);    g.fillRect(x, y, cw, sh);
+      } else {
+        g.fillStyle = rgba(c, 0.08); g.fillRect(x, y, cw, sh);
+      }
+    }
+  }
+}
+
+let target = [], lastBars = 0, lastFrame = 0, loudAt = -1e9;
+let stereoShown = null, demoShown = null;
 
 function frame(ts) {
   requestAnimationFrame(frame);
   if (ts - lastFrame < 30) return;               // ~30 fps is plenty on a CRT
   lastFrame = ts;
-  const W = cv.clientWidth, H = cv.clientHeight;
-  if (ts - lastBars > 600) target = target.map(() => 0);
-  const n = target.length || 24;
-  if (cur.length !== n) { cur = new Array(n).fill(0); peaks = new Array(n).fill(0); }
-  g.clearRect(0, 0, W, H);
-  const gap = 5, bw = (W - gap * (n - 1)) / n, top = H - 10;
-  const grad = g.createLinearGradient(0, H, 0, 0);
-  const idle = document.body.dataset.mode === "idle";
-  grad.addColorStop(0, idle ? "#ffb347" : accent);
-  grad.addColorStop(1, idle ? "#ffd8a0" : accentHi);
-  let energy = 0;
-  for (let i = 0; i < n; i++) {
-    const t = Math.min(1, (target[i] || 0) / 100);
-    cur[i] += (t - cur[i]) * (t > cur[i] ? 0.6 : 0.22);
-    energy += cur[i];
-    peaks[i] = Math.max(peaks[i] - 0.01, cur[i]);
-    const x = i * (bw + gap);
-    const h = Math.max(3, cur[i] * top);
-    g.fillStyle = grad;
-    g.beginPath();
-    if (g.roundRect) g.roundRect(x, H - h, bw, h, [Math.min(4, bw / 2), Math.min(4, bw / 2), 0, 0]);
-    else g.rect(x, H - h, bw, h);
-    g.fill();
-    if (peaks[i] > 0.03) {
-      g.fillStyle = "rgba(244, 234, 216, .8)";
-      g.fillRect(x, H - peaks[i] * top - 7, bw, 3);
+  if (ts - lastBars > 600) target = [];
+  const raw = Array.from({ length: 24 }, (_, i) => (target[i] || 0) / 100);
+  const energy = raw.reduce((a, b) => a + b, 0) / 24;
+  if (energy > 0.02) loudAt = ts;
+  const signal = ts - loudAt < 1500;
+  const demo = ts - loudAt > 8000;
+
+  if (lastMode === "play") {
+    drawSpec(SPECS[1], raw, ACC, ACC2);
+  } else {
+    let bands = GROUPS.map(([a, b], i) => {
+      const part = raw.slice(a, b);
+      const avg = part.reduce((s, v) => s + v, 0) / part.length;
+      return (Math.max(...part) * 0.65 + avg * 0.35) * TILT[i];
+    });
+    if (demo) {                                     // a slow rolling wave when nothing plays
+      const t = ts / 1000;
+      bands = bands.map((_, i) => 0.1 + 0.2 * (0.5 + 0.5 * Math.sin(t * 0.9 - i * 0.6)));
     }
+    drawSpec(SPECS[0], bands, PH, AMB);
   }
-  if (energy / n > 0.02) loudAt = ts;
-  document.body.classList.toggle("quiet", ts - loudAt > 8000);   // fade out in silence
+  if (signal !== stereoShown) { stereoShown = signal; ann("#idle", "stereo").forEach((el) => lit(el, signal)); }
+  const demoOn = demo && lastMode !== "play";
+  if (demoOn !== demoShown) { demoShown = demoOn; ann("#idle", "demo").forEach((el) => lit(el, demoOn)); }
 }
 
 /* ---------------- wiring ---------------- */
@@ -384,8 +646,9 @@ function connect() {
   es.addEventListener("bars", (e) => { target = JSON.parse(e.data); lastBars = performance.now(); });
 }
 
-window.addEventListener("resize", sizeCanvas);
-sizeCanvas();
+window.addEventListener("resize", fit);
+document.fonts.ready.then(() => $$(".mq").forEach(scrollIfLong));
+fit();
 drift();
 tick();
 setInterval(tick, 1000);
