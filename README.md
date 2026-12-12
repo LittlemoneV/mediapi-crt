@@ -73,6 +73,30 @@ To see the dashboard without waiting for the idle timer:
 ~/mediapi-display/kiosk.sh start     # and: ~/mediapi-display/kiosk.sh stop
 ```
 
+## Weather alerts (US)
+
+The server checks the National Weather Service for alerts at your location
+every 90 seconds.
+
+- **Warnings** (tornado, severe thunderstorm, flash flood and other severe
+  warnings): the dashboard opens and the whole screen turns into a flashing
+  red alert. The stereo plays a NOAA Weather Radio style announcement: data
+  bursts, the 1050 Hz attention tone, then a computer voice reading the
+  warning. After that the warning stays as a scrolling banner along the
+  bottom until the National Weather Service ends it. Each warning is
+  announced once; updates to it aren't announced again.
+- **Watches, advisories and statements** scroll quietly in amber where the
+  band labels are.
+
+The data bursts only sound like a real alert header; they carry random bits,
+so they can't set off a weather radio or alert decoder.
+
+To see and hear it without waiting for a storm:
+
+```bash
+~/mediapi-display/alert-test.sh warning     # or: advisory, clear
+```
+
 ## Settings
 
 `~/mediapi-display/config.json` is created on the first install and kept on
@@ -87,6 +111,10 @@ edit the file for anything else.
 | `wind_speed_unit` | `"mph"`, `"kmh"`, `"ms"` or `"kn"` |
 | `clock_24h` | `true` for a 24-hour clock |
 | `weather_refresh_minutes` | How often to update the weather (minimum 5) |
+| `alerts` | `false` to turn weather alerts off |
+| `alert_sound` | `false` to keep warnings silent (screen only) |
+| `alert_tone_seconds` | Length of the attention tone, default `8` |
+| `alert_show_dashboard` | `false` to not open the dashboard when a warning comes in |
 
 After editing it, run `systemctl --user restart mediapi-display`.
 
@@ -101,7 +129,7 @@ After editing it, run `systemctl --user restart mediapi-display`.
 | Piece | Job |
 |---|---|
 | `shairport-sync` | The AirPlay receiver. It runs as a **user** service: the packaged system service starts before the desktop's PipeWire audio exists, so it has nowhere to send sound. It plays through PipeWire (the `pa` backend) rather than straight to the sound device, so PipeWire keeps the HDMI output and the visualizer can hear it. It also writes song info and cover art to a pipe. |
-| `app/server.py` | A small Python server (standard library only) on `127.0.0.1:8686`. It reads that pipe, runs `cava` for the visualizer, fetches the weather and streams it all to the page. It's local only, so nothing new is exposed on your network. |
+| `app/server.py` | A small Python server (standard library only) on `127.0.0.1:8686`. It reads that pipe, runs `cava` for the visualizer, fetches the weather and weather alerts, plays warning announcements (with `espeak-ng` for the voice) and streams it all to the page. It's local only, so nothing new is exposed on your network. |
 | `cava` | Listens to whatever PipeWire is playing and outputs 24 bar heights, 30 times a second. |
 | `app/index.html` | The 640x480 dashboard. |
 | `swayidle` + Chromium | `idle.sh`, started from the labwc autostart, opens the page full screen in a separate Chromium profile once the desktop is idle, and closes it on the next key press or mouse move. |

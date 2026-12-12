@@ -64,7 +64,7 @@ ask() {
 }
 
 say "Installing packages"
-pkgs=(shairport-sync cava swayidle wlrctl)
+pkgs=(shairport-sync cava swayidle wlrctl espeak-ng curl)
 if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
   pkgs+=(chromium)
 fi
@@ -74,7 +74,7 @@ sudo apt-get install -y "${pkgs[@]}"
 say "Copying the dashboard to $APP"
 mkdir -p "$APP"
 cp -r "$REPO"/app/. "$APP"/
-chmod +x "$APP/server.py" "$APP/kiosk.sh" "$APP/idle.sh"
+chmod +x "$APP/server.py" "$APP/kiosk.sh" "$APP/idle.sh" "$APP/alert-test.sh"
 
 if [ ! -f "$APP/config.json" ] || [ "$RECONFIGURE" = 1 ]; then
   say "Weather and clock"
@@ -232,6 +232,7 @@ the screen; touch either one and the desktop comes back.
 
   See it right away:  $APP/kiosk.sh start    (close: $APP/kiosk.sh stop)
   City, units, clock: ./install.sh --reconfigure
+  Test weather alert: $APP/alert-test.sh warning   (or advisory, clear)
   Other settings:     $APP/config.json, then
                       systemctl --user restart mediapi-display
   Idle delay:         IDLE_SECONDS in $APP/idle.sh (log out and back in after)

@@ -20,6 +20,7 @@
     --amb-rgb: 255, 179, 71;    /* amber legends */
     --acc-rgb: 94, 242, 214;    /* taken from the album art while a song plays */
     --acc2-rgb: 255, 179, 71;
+    --red-rgb: 255, 68, 51;     /* warnings */
     --ph: rgb(var(--ph-rgb));
     --amb: rgb(var(--amb-rgb));
   }
@@ -63,7 +64,7 @@
   .spec { position: relative; flex: none; }
   .spec canvas { display: block; width: 100%; }
   .spec .labels { position: relative; height: 21px; margin-top: 5px; }
-  .spec .labels span { position: absolute; top: 0; transform: translateX(-50%); color: rgba(var(--ph-rgb), .85); text-shadow: 0 0 5px rgba(var(--ph-rgb), .35); font-size: 18px; letter-spacing: 1px; white-space: nowrap; }
+  .spec .labels > span { position: absolute; top: 0; transform: translateX(-50%); color: rgba(var(--ph-rgb), .85); text-shadow: 0 0 5px rgba(var(--ph-rgb), .35); font-size: 18px; letter-spacing: 1px; white-space: nowrap; }
   .wxi { display: flex; gap: 9px; }
   .wxi span { display: block; }
   .wxi svg { width: 24px; height: 24px; display: block; }
@@ -123,7 +124,40 @@
   .prog.none { opacity: 0; }
   #play .spec { margin-top: auto; }
   #play .spec .labels { height: 18px; margin-top: 4px; }
-  #play .spec .labels span { font-size: 15px; }
+  #play .spec .labels > span { font-size: 15px; }
+
+  /* ---------- weather alerts ---------- */
+  .red { color: rgb(var(--red-rgb)); text-shadow: 0 0 6px rgba(var(--red-rgb), .8), 0 0 16px rgba(var(--red-rgb), .35); }
+  .tick { overflow: hidden; white-space: nowrap; }
+  .tick span { display: inline-block; white-space: pre; }
+  @keyframes tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes blink { 50% { opacity: .15; } }
+  /* advisories and watches scroll where the band labels are */
+  .spec .tick { position: absolute; inset: 0; display: none; font-size: 18px; letter-spacing: 1px; }
+  #play .spec .tick { font-size: 16px; }
+  .spec.ticking .tick { display: block; }
+  .spec.ticking .labels > span { visibility: hidden; }
+  /* warnings: a banner over the spectrum, the whole screen while announcing */
+  #alarm { position: absolute; left: 0; right: 0; bottom: 0; height: 118px; z-index: 5; display: none;
+           flex-direction: column; justify-content: center; gap: 8px; box-sizing: border-box; padding: 10px 24px;
+           background: #180503; border-radius: 0 0 12px 12px;
+           box-shadow: inset 0 0 0 2px rgba(var(--red-rgb), .7), 0 -6px 18px rgba(0, 0, 0, .85); }
+  #alarm.on { display: flex; }
+  #alarm .top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  #alarm .tag { flex: none; font-size: 20px; letter-spacing: 3px; padding: 1px 8px 2px; border: 2px solid rgb(var(--red-rgb));
+                box-shadow: 0 0 8px rgba(var(--red-rgb), .6); animation: blink 1s steps(1) infinite; }
+  #alarm .event { font-size: 30px; letter-spacing: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #alarm .tick { font-size: 26px; letter-spacing: 1px; }
+  #alarm .hdr, #alarm .until { display: none; }
+  #alarm.full { top: 0; height: auto; border-radius: 12px; gap: 16px; padding: 24px 26px; text-align: center;
+                animation: flash 1s steps(1) infinite; }
+  #alarm.full .top { flex-direction: column; gap: 14px; }
+  #alarm.full .tag { font-size: 24px; }
+  #alarm.full .event { font-size: 46px; line-height: 1.1; white-space: normal; }
+  #alarm.full .hdr { display: block; font-size: 20px; letter-spacing: 4px; }
+  #alarm.full .until { display: block; font-size: 24px; letter-spacing: 2px; }
+  #alarm.full .tick { margin-top: 10px; text-align: left; }
+  @keyframes flash { 50% { background: #3e0704; box-shadow: inset 0 0 0 6px rgb(var(--red-rgb)), inset 0 0 60px rgba(var(--red-rgb), .35); } }
 </style>
 </head>
 <body>
@@ -154,7 +188,7 @@
         <span class="amb hl" id="wxHL"></span>
       </div>
     </div>
-    <div class="spec" id="specIdle"><canvas height="117" style="height:117px"></canvas><div class="labels"></div></div>
+    <div class="spec" id="specIdle"><canvas height="117" style="height:117px"></canvas><div class="labels"><div class="tick amb"><span></span></div></div></div>
   </section>
 
   <section id="play" class="view off">
@@ -188,8 +222,15 @@
         </div>
       </div>
     </div>
-    <div class="spec" id="specPlay"><canvas height="87" style="height:87px"></canvas><div class="labels"></div></div>
+    <div class="spec" id="specPlay"><canvas height="87" style="height:87px"></canvas><div class="labels"><div class="tick amb"><span></span></div></div></div>
   </section>
+
+  <div id="alarm">
+    <div class="hdr amb">NATIONAL WEATHER SERVICE</div>
+    <div class="top"><span class="tag red">WARNING</span><span class="event red"></span></div>
+    <div class="until amb"></div>
+    <div class="tick amb"><span></span></div>
+  </div>
 
 </div></div>
 </div>
@@ -372,6 +413,7 @@ function tick() {
   ann("#idle", "airplay").forEach((el) => lit(el, S && S.status !== "stopped"));
   updateMode(blink);
   updateProgress(blink);
+  updateAlarm();
 }
 
 function drift() {
@@ -562,7 +604,7 @@ SPECS.forEach((sp) => {
   sp.g = sp.cv.getContext("2d");
   sp.cur = new Array(sp.n).fill(0);
   sp.peak = new Array(sp.n).fill(0);
-  $(".labels", sp.el).innerHTML = BAND_LABELS.map((l) => `<span>${l}</span>`).join("");
+  $(".labels", sp.el).insertAdjacentHTML("beforeend", BAND_LABELS.map((l) => `<span>${l}</span>`).join(""));
 });
 
 function sizeSpec(sp) {
@@ -577,7 +619,7 @@ function sizeSpec(sp) {
   else sp.cw = (W - 2 * pad - sp.gx * (sp.n - 1)) / sp.n;
   sp.sh = (H - 2 * pad - 3 * (sp.rows - 1)) / sp.rows;
   sp.pad = pad;
-  $$(".labels span", sp.el).forEach((el, i) => {
+  $$(".labels > span", sp.el).forEach((el, i) => {
     el.style.left = (pad + sp.labelAt[i] * (sp.cw + sp.gx) + sp.cw / 2).toFixed(1) + "px";
   });
 }
@@ -641,11 +683,56 @@ function frame(ts) {
   if (demoOn !== demoShown) { demoShown = demoOn; ann("#idle", "demo").forEach((el) => lit(el, demoOn)); }
 }
 
+/* ---------------- weather alerts ---------------- */
+// Warnings take over the screen while the Pi announces them, then stay as a
+// banner over the spectrum until they end. Advisories and watches scroll
+// quietly where the band labels are.
+let warnings = [];
+
+function setTicker(el, text) {
+  const span = el.firstElementChild;
+  if (el.dataset.text === text) return;
+  el.dataset.text = text;
+  span.style.animation = "none";
+  span.textContent = text ? `${text}          ${text}          ` : "";
+  if (!text) return;
+  void span.offsetWidth;
+  const loop = span.offsetWidth / 2;
+  span.style.animation = `tick ${(loop / 55).toFixed(1)}s linear infinite`;   // ~55 px a second
+}
+
+function renderAlerts(list) {
+  warnings = list.filter((a) => a.warning);
+  const others = list.filter((a) => !a.warning);
+  const alarm = $("#alarm");
+  alarm.classList.toggle("on", warnings.length > 0);
+  if (warnings.length) {
+    const a = warnings[0];
+    $("#alarm .event").textContent = a.event + (warnings.length > 1 ? `  +${warnings.length - 1}` : "");
+    $("#alarm .tag").textContent = a.test ? "TEST" : "WARNING";
+    $("#alarm .until").textContent = `UNTIL ${a.until}`;
+    setTicker($("#alarm .tick"), list.map((x) => x.text).join("   ···   "));
+  } else {
+    setTicker($("#alarm .tick"), "");
+  }
+  const quiet = warnings.length ? "" : others.map((x) => x.text).join("   ···   ");
+  SPECS.forEach((sp) => {
+    sp.el.classList.toggle("ticking", !!quiet);
+    setTicker($(".tick", sp.el), quiet);
+  });
+  updateAlarm();
+}
+
+function updateAlarm() {
+  $("#alarm").classList.toggle("full", warnings.some((a) => a.full_until > serverNow()));
+}
+
 /* ---------------- wiring ---------------- */
 function onState(e) {
   S = JSON.parse(e.data);
   offset = S.server_time - Date.now() / 1000;
   renderWeather(S.weather);
+  renderAlerts(S.alerts || []);
   renderTrack();
   updateMode();
   updateProgress();

@@ -9,6 +9,13 @@ Standard library only. Settings live in config.json next to this file.
 """
 
 import base64
+import datetime
+import math
+import random
+import shutil
+import struct
+import tempfile
+import wave
 import json
 import os
 import re
@@ -43,6 +50,10 @@ DEFAULTS = {
     "metadata_pipe": "/tmp/mediapi-metadata",
     "cava_config": os.path.join(HERE, "cava.conf"),
     "weather_refresh_minutes": 15,
+    "alerts": True,               # NWS alerts (US only)
+    "alert_sound": True,          # attention tone + spoken announcement for warnings
+    "alert_tone_seconds": 8,
+    "alert_show_dashboard": True, # open the dashboard when a new warning arrives
 }
 
 
@@ -78,6 +89,8 @@ class State:
         self.art_time = 0.0
         self.progress = None             # {"pos": s, "dur": s, "t0": epoch}
         self.weather = None
+        self.alerts = []                 # from the National Weather Service
+        self.test_alerts = []            # from POST /test-alert
         self.bars = []
         self.bars_time = 0.0
 
@@ -116,6 +129,7 @@ class State:
                 "weather": self.weather,
                 "clock_24h": bool(CFG.get("clock_24h")),
                 "country_code": (CFG.get("country_code") or "").upper(),
+                "alerts": [a for a in self.alerts + self.test_alerts if a["ends"] > time.time()],
             }
 
 
@@ -332,6 +346,9 @@ def fetch_weather(lat, lon, place):
     }
 
 
+LOCATION = {}          # set by weather_loop once the place is known
+
+
 def weather_loop():
     loc = None
     while loc is None:
@@ -343,6 +360,7 @@ def weather_loop():
             log(f"weather location lookup failed: {e}")
         if loc is None:
             time.sleep(120)
+    LOCATION["loc"] = loc
     every = max(5, int(CFG.get("weather_refresh_minutes", 15))) * 60
     while True:
         try:
@@ -354,6 +372,271 @@ def weather_loop():
         except Exception as e:
             log(f"weather fetch failed: {e}")
             time.sleep(120)
+
+
+# --------------------------------------------------------------------------
+# Weather alerts (National Weather Service, US only)
+# --------------------------------------------------------------------------
+
+NWS_UA = "mediapi-crt (https://github.com/LittlemoneV/mediapi-crt)"
+ANNOUNCED_FILE = os.path.expanduser("~/.cache/mediapi-announced.json")
+SPEECH_LOCK = threading.Lock()
+
+
+def iso_epoch(value):
+    try:
+        return datetime.datetime.fromisoformat(value).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def clean(text):
+    return re.sub(r"\s+", " ", (text or "").replace("*", " ")).strip()
+
+
+def until_text(epoch):
+    t = datetime.datetime.fromtimestamp(epoch)
+    if CFG.get("clock_24h"):
+        return t.strftime("%H:%M %a").upper()
+    return t.strftime("%I:%M %p %a").lstrip("0").upper()
+
+
+def spoken_time(epoch):
+    t = datetime.datetime.fromtimestamp(epoch)
+    return t.strftime("%H:%M on %A") if CFG.get("clock_24h") else t.strftime("%I:%M %p %A").lstrip("0")
+
+
+def is_warning(event, severity):
+    e = event.lower()
+    return "emergency" in e or (e.endswith("warning") and severity in ("Severe", "Extreme"))
+
+
+def make_alert(aid, event, severity, area, sender, ends, description="", instruction="",
+               references=(), test=False):
+    warning = is_warning(event, severity)
+    area = clean(area).replace(";", ",")
+    until = until_text(ends)
+    body = re.sub(r"^[A-Z]{6}\s+", "", clean(description))      # drop a product code like SVRCAE
+    if len(body) > 600:
+        body = body[:600].rsplit(" ", 1)[0] + " ..."
+    tell = clean(instruction)
+    if len(tell) > 300:
+        tell = tell[:300].rsplit(" ", 1)[0] + " ..."
+    if warning:
+        text = " · ".join(x for x in (f"{event} until {until}", area, body, tell) if x)
+    else:
+        text = f"{event} until {until} · {area}"
+    office = clean(sender).replace("NWS ", "") or "your area"
+    first = re.split(r"(?<=[.!])\s", tell, 1)[0] if tell else ""
+    speech = (f"The National Weather Service in {office} has issued a {event} "
+              f"for {area}, until {spoken_time(ends)}. {first}")
+    if test:
+        speech = "This is a test. " + speech + " This was only a test."
+    return {"id": aid, "event": event.upper(), "severity": severity, "warning": warning,
+            "area": area, "until": until, "ends": ends, "text": text.upper(),
+            "speech": speech, "refs": list(references), "test": test,
+            "full_until": 0}
+
+
+def fetch_alerts(lat, lon):
+    url = f"https://api.weather.gov/alerts/active?point={lat:.4f},{lon:.4f}"
+    req = urllib.request.Request(url, headers={"User-Agent": NWS_UA, "Accept": "application/geo+json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.load(r)
+    now, out = time.time(), []
+    for f in data.get("features") or []:
+        p = f.get("properties") or {}
+        if p.get("status") != "Actual" or p.get("messageType") == "Cancel":
+            continue
+        ends = iso_epoch(p.get("ends")) or iso_epoch(p.get("expires"))
+        if not ends or ends < now:
+            continue
+        refs = [r.get("identifier") for r in p.get("references") or [] if r.get("identifier")]
+        out.append(make_alert(p.get("id"), p.get("event") or "Weather Alert", p.get("severity"),
+                              p.get("areaDesc"), p.get("senderName"), ends,
+                              p.get("description"), p.get("instruction"), refs))
+    return out
+
+
+def load_announced():
+    try:
+        with open(ANNOUNCED_FILE) as f:
+            return {k: v for k, v in json.load(f).items() if v > time.time() - 86400}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_announced(seen):
+    try:
+        os.makedirs(os.path.dirname(ANNOUNCED_FILE), exist_ok=True)
+        with open(ANNOUNCED_FILE, "w") as f:
+            json.dump(seen, f)
+    except OSError as e:
+        log(f"could not save announced alerts: {e}")
+
+
+RATE = 22050
+
+
+def tone(freq, seconds, amp=0.3):
+    n = int(RATE * seconds)
+    fade = int(RATE * 0.01)
+    out = bytearray()
+    for i in range(n):
+        env = min(1.0, i / fade, (n - i) / fade)
+        out += struct.pack("<h", int(32767 * amp * env * math.sin(2 * math.pi * freq * i / RATE)))
+    return bytes(out)
+
+
+def burst(seconds, amp=0.3):
+    """Sounds like a SAME data burst (2083.3 / 1562.5 Hz at 520.83 baud), but
+    carries random bits, so it isn't a real, decodable alert header."""
+    baud, out, phase = 520.83, bytearray(), 0.0
+    for _ in range(int(seconds * baud)):
+        freq = 2083.3 if random.getrandbits(1) else 1562.5
+        for _ in range(int(RATE / baud)):
+            phase += 2 * math.pi * freq / RATE
+            out += struct.pack("<h", int(32767 * amp * math.sin(phase)))
+    return bytes(out)
+
+
+def silence(seconds):
+    return b"\x00\x00" * int(RATE * seconds)
+
+
+def speech_audio(text):
+    espeak = shutil.which("espeak-ng") or shutil.which("espeak")
+    if not espeak:
+        log("espeak-ng is not installed; warnings will not be read out")
+        return b""
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+        subprocess.run([espeak, "-v", "en-us", "-s", "145", "-a", "160", "-w", f.name, text],
+                       check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with wave.open(f.name) as w:
+            frames = w.readframes(w.getnframes())
+            if w.getframerate() != RATE or w.getnchannels() != 1 or w.getsampwidth() != 2:
+                log("unexpected espeak audio format; skipping speech")
+                return b""
+    return frames
+
+
+def announcement(alert):
+    """Header bursts, the attention tone, the spoken message, end bursts."""
+    pcm = bytearray()
+    for _ in range(3):
+        pcm += burst(0.9) + silence(1.0)
+    pcm += tone(1050, float(CFG.get("alert_tone_seconds", 8))) + silence(1.0)
+    pcm += speech_audio(alert["speech"]) + silence(1.0)
+    for _ in range(3):
+        pcm += burst(0.35) + silence(1.0)
+    return bytes(pcm)
+
+
+def play(pcm):
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+        path = f.name
+    try:
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(RATE)
+            w.writeframes(pcm)
+        for player in ("pw-play", "paplay", "aplay"):
+            if shutil.which(player):
+                subprocess.run([player, path], timeout=300,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+        log("no audio player found (pw-play, paplay or aplay)")
+    finally:
+        os.unlink(path)
+
+
+def announce(alert):
+    """Take over the screen for the length of the announcement, then play it."""
+    sound = CFG.get("alert_sound", True)
+    pcm = b""
+    if sound:
+        try:
+            pcm = announcement(alert)
+        except Exception as e:
+            log(f"could not build the alert announcement: {e}")
+    seconds = len(pcm) / 2 / RATE
+    with STATE.lock:
+        alert["full_until"] = time.time() + max(25.0, seconds + 8)
+        STATE.bump()
+    if CFG.get("alert_show_dashboard", True):
+        subprocess.Popen([os.path.join(HERE, "kiosk.sh"), "start"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if pcm:
+        with SPEECH_LOCK:                    # one announcement at a time
+            play(pcm)
+
+
+def handle_new(alerts, seen):
+    """Announce warnings not heard before (an update to one counts as heard)."""
+    changed = False
+    for a in alerts:
+        if a["id"] in seen:
+            continue
+        heard = any(r in seen for r in a["refs"])
+        seen[a["id"]] = a["ends"]
+        changed = True
+        if a["warning"] and not heard:
+            log(f"new warning: {a['event']} until {a['until']}")
+            threading.Thread(target=announce, args=(a,), daemon=True).start()
+    return changed
+
+
+def alerts_loop():
+    if not CFG.get("alerts", True):
+        return
+    if (CFG.get("country_code") or "US").upper() != "US":
+        log("weather alerts come from the US National Weather Service; skipping outside the US")
+        return
+    while "loc" not in LOCATION:
+        time.sleep(5)
+    lat, lon, _ = LOCATION["loc"]
+    seen = load_announced()
+    while True:
+        try:
+            alerts = fetch_alerts(lat, lon)
+            if handle_new(alerts, seen):
+                save_announced(seen)
+            with STATE.lock:
+                old = {a["id"]: a["full_until"] for a in STATE.alerts}
+                for a in alerts:
+                    a["full_until"] = old.get(a["id"], a["full_until"])
+                STATE.alerts = alerts
+                STATE.bump()
+            time.sleep(90)
+        except Exception as e:
+            log(f"weather alert check failed: {e}")
+            time.sleep(180)
+
+
+def test_alert(kind):
+    """POST /test-alert?kind=warning|advisory|clear, from alert-test.sh."""
+    now = time.time()
+    with STATE.lock:
+        if kind == "clear":
+            STATE.test_alerts = []
+            STATE.bump()
+            return
+        if kind == "warning":
+            a = make_alert(f"test-{now}", "Tornado Warning", "Extreme", "Your County; Neighboring County",
+                           "NWS Test Office", now + 300,
+                           "This is a test of the MediaPi weather alert display. "
+                           "At 2:15 PM, a severe thunderstorm capable of producing a tornado was located "
+                           "near your area, moving northeast at 30 miles per hour.",
+                           "Take cover now. Move to a basement or an interior room on the lowest floor "
+                           "of a sturdy building. Avoid windows.", test=True)
+        else:
+            a = make_alert(f"test-{now}", "Wind Advisory", "Moderate", "Your County; Neighboring County",
+                           "NWS Test Office", now + 300, test=True)
+        STATE.test_alerts.append(a)
+        STATE.bump()
+    if a["warning"]:
+        threading.Thread(target=announce, args=(a,), daemon=True).start()
 
 
 # --------------------------------------------------------------------------
@@ -408,6 +691,21 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def do_POST(self):
+        url = urllib.parse.urlparse(self.path)
+        if url.path != "/test-alert":
+            self.send_error(404)
+            return
+        if self.headers.get("X-MediaPi") != "1":     # keeps web pages from triggering it
+            self.send_error(403)
+            return
+        kind = (urllib.parse.parse_qs(url.query).get("kind") or ["warning"])[0]
+        if kind not in ("warning", "advisory", "clear"):
+            self.send_error(400)
+            return
+        test_alert(kind)
+        self._send(b"ok\n", "text/plain")
+
     def stream(self):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -434,7 +732,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    for target in (metadata_loop, cava_loop, weather_loop):
+    for target in (metadata_loop, cava_loop, weather_loop, alerts_loop):
         threading.Thread(target=target, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
