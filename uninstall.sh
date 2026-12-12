@@ -11,6 +11,7 @@ if [ -x "$APP/kiosk.sh" ]; then
   "$APP/kiosk.sh" stop || true
 fi
 pkill -f "swayidle .*mediapi-display/kiosk.sh" 2>/dev/null || true
+pkill -f "mediapi-display/idle.sh" 2>/dev/null || true
 
 systemctl --user disable --now mediapi-display.service 2>/dev/null || true
 rm -f "$HOME/.config/systemd/user/mediapi-display.service"

@@ -218,6 +218,7 @@ fi
 say "Starting the idle watcher"
 if pgrep -x labwc >/dev/null; then
   pkill -f "swayidle .*mediapi-display/kiosk.sh" 2>/dev/null || true
+  pkill -f "mediapi-display/idle.sh" 2>/dev/null || true
   setsid "$APP/idle.sh" >/dev/null 2>&1 </dev/null &
   echo "   Running now."
 else
@@ -235,6 +236,7 @@ the screen; touch either one and the desktop comes back.
   Test weather alert: $APP/alert-test.sh warning   (or advisory, clear)
   Other settings:     $APP/config.json, then
                       systemctl --user restart mediapi-display
-  Idle delay:         IDLE_SECONDS in $APP/idle.sh (log out and back in after)
+  Idle delay:         IDLE_SECONDS in $APP/idle.sh (log out and back in after);
+                      the dashboard also opens 10 s after login
   Logs:               journalctl --user-unit mediapi-display --user-unit shairport-sync -f
 EOF

@@ -48,8 +48,8 @@ case "${1:-}" in
     (hide_cursor; close_on_input) >/dev/null 2>&1 </dev/null &
     ;;
   stop)
+    pkill -f -- "^mediapi-closer " || true    # first, so idle.sh doesn't reopen it
     pkill -f -- "--user-data-dir=$PROFILE" || true
-    pkill -f -- "^mediapi-closer " || true
     ;;
   restart)
     "$0" stop

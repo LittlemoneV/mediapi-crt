@@ -132,7 +132,7 @@ After editing it, run `systemctl --user restart mediapi-display`.
 | `app/server.py` | A small Python server (standard library only) on `127.0.0.1:8686`. It reads that pipe, runs `cava` for the visualizer, fetches the weather and weather alerts, plays warning announcements (with `espeak-ng` for the voice) and streams it all to the page. It's local only, so nothing new is exposed on your network. |
 | `cava` | Listens to whatever PipeWire is playing and outputs 24 bar heights, 30 times a second. |
 | `app/index.html` | The 640x480 dashboard. |
-| `swayidle` + Chromium | `idle.sh`, started from the labwc autostart, opens the page full screen in a separate Chromium profile once the desktop is idle, and closes it on the next key press or mouse move. |
+| `swayidle` + Chromium | `idle.sh`, started from the labwc autostart, opens the page full screen in a separate Chromium profile about 10 seconds after login and whenever the desktop has been idle for 2 minutes. It closes on the next key press or mouse move, and reopens on its own if Chromium quits, so a Pi with no mouse or keyboard keeps showing it. |
 
 Song info and art arrive as AirPlay sends them. Cover art can take a second or
 two to show up after a track changes.
