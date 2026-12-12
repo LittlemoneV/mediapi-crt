@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MediaPi</title>
+<title>Loading</title>
 <style>
   /* Dot-matrix type, bundled so the screen works with no internet. */
   @font-face { font-family: "DotGothic16"; src: url(fonts/dotgothic16-latin.woff2) format("woff2"); font-display: block;
@@ -666,6 +666,7 @@ setInterval(tick, 1000);
 setInterval(drift, 60000);
 requestAnimationFrame(frame);
 connect();
+document.title = "MediaPi";    // tells kiosk.sh the page is ready (see hide_cursor there)
 </script>
 </body>
 </html>

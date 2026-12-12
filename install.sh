@@ -64,7 +64,7 @@ ask() {
 }
 
 say "Installing packages"
-pkgs=(shairport-sync cava swayidle)
+pkgs=(shairport-sync cava swayidle wlrctl)
 if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
   pkgs+=(chromium)
 fi
